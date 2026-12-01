@@ -226,6 +226,7 @@ model Pesanan {
   refund          Refund[]
   riwayat         RiwayatStatus[]
   pengajuanPembatalan PengajuanPembatalan?
+  jadwalUlang     JadwalUlang?
 
   @@index([penggunaId, dibuatPada])
   @@index([status, batasBayarPada])
@@ -377,6 +378,24 @@ model PengajuanPembatalan {
   pesanan        Pesanan         @relation(fields: [pesananId], references: [id])
 
   @@map("pengajuan_pembatalan")
+}
+
+// Jadwal ulang langsung oleh penyewa (tanpa antrean admin). Satu pesanan hanya sekali.
+model JadwalUlang {
+  id             Int      @id @default(autoincrement())
+  pesananId      Int      @unique @map("pesanan_id")
+  tanggalLama    DateTime @map("tanggal_lama") @db.Date
+  jamMulaiLama   Int      @map("jam_mulai_lama")
+  jamSelesaiLama Int      @map("jam_selesai_lama")
+  tanggalBaru    DateTime @map("tanggal_baru") @db.Date
+  jamMulaiBaru   Int      @map("jam_mulai_baru")
+  jamSelesaiBaru Int      @map("jam_selesai_baru")
+  jumlahJamBaru  Int      @map("jumlah_jam_baru")
+  alasan         String
+  dibuatPada     DateTime @default(now()) @map("dibuat_pada")
+  pesanan        Pesanan  @relation(fields: [pesananId], references: [id])
+
+  @@map("jadwal_ulang")
 }
 
 model RiwayatStatus {

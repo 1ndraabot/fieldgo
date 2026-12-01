@@ -7,21 +7,24 @@ import {
 const VALID: InputPengaturan = {
   rekening: { bank: 'Bank BCA', nomor: '1234 567 890', atasNama: 'FieldGo Sport' },
   batasBayarJam: 24,
-  batasPembatalanHari: 1,
   gatewayAktif: true,
   metodeAktif: ['qris', 'dana'],
 };
 
-test('validasiPengaturan: nilai batas 1–72 jam dan 1–7 hari diterima', () => {
+test('validasiPengaturan: batas bayar 1–72 jam diterima', () => {
   assert.deepEqual(validasiPengaturan(VALID), []);
   assert.deepEqual(validasiPengaturan({ ...VALID, rekening: null, metodeAktif: [] }), []);
-  assert.deepEqual(validasiPengaturan({ ...VALID, batasBayarJam: 1, batasPembatalanHari: 7 }), []);
-  assert.deepEqual(validasiPengaturan({ ...VALID, batasBayarJam: 72, batasPembatalanHari: 1 }), []);
+  assert.deepEqual(validasiPengaturan({ ...VALID, batasBayarJam: 1 }), []);
+  assert.deepEqual(validasiPengaturan({ ...VALID, batasBayarJam: 72 }), []);
 });
 
-test('validasiPengaturan: batas di luar rentang ditolak', () => {
+test('validasiPengaturan: batas bayar di luar rentang ditolak', () => {
   for (const jam of [0, 73, 1.5, -1]) assert.ok(validasiPengaturan({ ...VALID, batasBayarJam: jam }).length, `jam ${jam}`);
-  for (const hari of [0, 8, 2.5]) assert.ok(validasiPengaturan({ ...VALID, batasPembatalanHari: hari }).length, `hari ${hari}`);
+});
+
+test('validasiPengaturan: field batas pembatalan lama diabaikan (kebijakan tetap H-7/H-1)', () => {
+  const lama = { ...VALID, batasPembatalanHari: 0 } as unknown as InputPengaturan;
+  assert.deepEqual(validasiPengaturan(lama), []);
 });
 
 test('validasiPengaturan: rekening separuh/rusak dan metode asing ditolak', () => {
@@ -46,16 +49,16 @@ test('normalisasiPengaturan: angka string, metode unik, dan rekening dirapikan',
   });
 
   assert.equal(n.batasBayarJam, 12);
-  assert.equal(n.batasPembatalanHari, 3);
   assert.equal(n.gatewayAktif, true);
   assert.deepEqual(n.metodeAktif, ['qris', 'dana']);
   assert.deepEqual(n.rekening, { bank: 'Bank BCA', nomor: '1234 567 890', atasNama: 'FieldGo' });
+  assert.equal('batasPembatalanHari' in n, false);
 });
 
 test('normalisasiPengaturan: rekening kosong menjadi null dan gateway hanya true bila boolean true', () => {
   const kosong = normalisasiPengaturan({
     rekening: { bank: '', nomor: '', atasNama: '' },
-    batasBayarJam: 24, batasPembatalanHari: 1, gatewayAktif: 'ya',
+    batasBayarJam: 24, gatewayAktif: 'ya',
   });
   assert.equal(kosong.rekening, null);
   assert.equal(kosong.gatewayAktif, false);

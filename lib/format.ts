@@ -76,6 +76,13 @@ export function akhirBulanWib(now: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Geser bulan 'YYYY-MM' sebanyak n (negatif = mundur), mis. ('2026-11', -1) → '2026-10'. */
+export function geserBulan(bulan: string, n: number): string {
+  const [tahun, bulanKe] = bulan.split('-').map(Number);
+  const d = new Date(Date.UTC(tahun, bulanKe - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+}
+
 /** Label periode: "November 2026" bila satu bulan penuh, selain itu rentang tanggal. */
 export function labelPeriode(dari: string, sampai: string): string {
   const a = utcDate(dari);

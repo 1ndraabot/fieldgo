@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { AdminShell } from '@/components/admin/AdminShell';
-import { Catatan, PilihLapangan, Tabel, Td } from '@/components/admin/ui';
+import { Catatan, Tabel, Td } from '@/components/admin/ui';
+import { PilihLapangan } from '@/components/admin/PilihLapangan';
 import { Banner } from '@/components/auth/ui';
 import { jamTanpaTarif, HARI, NAMA_HARI, formatJam, type AturanTarif, type BarisJam } from '@/lib/admin/lapangan/rules';
 import { kirimApi } from './api';

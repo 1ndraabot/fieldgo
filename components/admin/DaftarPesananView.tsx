@@ -9,14 +9,13 @@ import type { StatusPesanan } from '@/lib/slots';
 const rentang = (b: { jamMulai: number; jamSelesai: number }) =>
   `${String(b.jamMulai).padStart(2, '0')}.00–${String(b.jamSelesai).padStart(2, '0')}.00`;
 
-const STATUS: (StatusPesanan | 'semua')[] = [
-  'semua', 'menunggu_pembayaran', 'menunggu_verifikasi', 'terkonfirmasi', 'pengajuan_pembatalan', 'selesai', 'dibatalkan', 'ditolak', 'kedaluwarsa',
-];
-const LABEL: Record<(typeof STATUS)[number], string> = {
-  semua: 'Semua', menunggu_pembayaran: 'Menunggu bayar', menunggu_verifikasi: 'Menunggu verifikasi',
-  terkonfirmasi: 'Terkonfirmasi', pengajuan_pembatalan: 'Pengajuan batal', selesai: 'Selesai',
-  dibatalkan: 'Dibatalkan', ditolak: 'Ditolak', kedaluwarsa: 'Kedaluwarsa',
+const LABEL = {
+  semua: 'Semua', menunggu_pembayaran: 'Menunggu bayar',
+  terkonfirmasi: 'Terkonfirmasi', pengajuan_pembatalan: 'Pengajuan batal',
+  dibatalkan: 'Dibatalkan', kedaluwarsa: 'Kedaluwarsa',
 };
+type FilterStatus = keyof typeof LABEL;
+const STATUS = Object.keys(LABEL) as FilterStatus[];
 
 /** Daftar semua pesanan admin (FR-ADM-08): pencarian + filter status di server, 50/halaman. */
 export function DaftarPesananView({ data, q, status }: { data: DaftarPesananAdmin; q: string; status: StatusPesanan | 'semua' }) {

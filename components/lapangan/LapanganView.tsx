@@ -6,6 +6,7 @@ import { CourtSurface, PALET } from '@/components/Court';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/icons';
+import { PetaLokasi } from '@/components/peta/PetaDinamis';
 import { ChipSlotKosong, KalenderSlot, PenyediaSlotTanggal } from './KalenderSlot';
 import { SITE } from '@/lib/site';
 
@@ -78,7 +79,10 @@ export function LapanganView({ data, slot, tanggal, hariIni, pengguna }: {
               <div className="flex items-center gap-2.5 font-display text-lg font-bold"><Icon name="pin" size={20} stroke="#0E8A4A" width={2.4} />Lokasi</div>
               <p className="mt-3 text-[15px] leading-relaxed">{data.alamat}</p>
               <p className="mt-1 text-sm text-muted">Koordinat: {data.koordinat}</p>
-              <a href={`https://maps.google.com/?q=${encodeURIComponent(data.alamat)}`} target="_blank" rel="noreferrer"
+              <div className="mt-4">
+                <PetaLokasi latitude={data.latitude} longitude={data.longitude} nama={data.nama} />
+              </div>
+              <a href={`https://maps.google.com/?q=${encodeURIComponent(data.latitude !== null && data.longitude !== null ? `${data.latitude},${data.longitude}` : data.alamat)}`} target="_blank" rel="noreferrer"
                 className="btn mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-bold text-white no-underline">
                 Buka peta <Icon name="arrow" size={15} stroke="#C6F432" width={2.4} />
               </a>

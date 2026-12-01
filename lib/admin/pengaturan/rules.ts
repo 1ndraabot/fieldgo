@@ -11,13 +11,10 @@ export const METODE_PEMBAYARAN: { kode: MetodeKode; label: string }[] =
 
 export const BATAS_BAYAR_MIN = 1;
 export const BATAS_BAYAR_MAKS = 72;
-export const BATAS_BATAL_MIN = 1;
-export const BATAS_BATAL_MAKS = 7;
 
 export type InputPengaturan = {
   rekening: Rekening | null;
   batasBayarJam: number;
-  batasPembatalanHari: number;
   gatewayAktif: boolean;
   metodeAktif: string[];
 };
@@ -42,7 +39,6 @@ export function normalisasiPengaturan(b: Record<string, unknown>): InputPengatur
   return {
     rekening,
     batasBayarJam: angka(b.batasBayarJam),
-    batasPembatalanHari: angka(b.batasPembatalanHari),
     gatewayAktif: b.gatewayAktif === true,
     metodeAktif: Array.isArray(b.metodeAktif)
       ? [...new Set(b.metodeAktif.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter(Boolean))]
@@ -64,9 +60,6 @@ export function validasiPengaturan(i: InputPengaturan): string[] {
 
   if (!Number.isInteger(i.batasBayarJam) || i.batasBayarJam < BATAS_BAYAR_MIN || i.batasBayarJam > BATAS_BAYAR_MAKS) {
     galat.push(`Batas bayar harus bilangan bulat ${BATAS_BAYAR_MIN}–${BATAS_BAYAR_MAKS} jam.`);
-  }
-  if (!Number.isInteger(i.batasPembatalanHari) || i.batasPembatalanHari < BATAS_BATAL_MIN || i.batasPembatalanHari > BATAS_BATAL_MAKS) {
-    galat.push(`Batas pembatalan harus bilangan bulat ${BATAS_BATAL_MIN}–${BATAS_BATAL_MAKS} hari.`);
   }
   if (typeof i.gatewayAktif !== 'boolean') galat.push('Status gateway tidak valid.');
 

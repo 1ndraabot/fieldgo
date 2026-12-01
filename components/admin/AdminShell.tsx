@@ -23,7 +23,7 @@ export function AdminShell({ aktif, judul, keterangan, aksi, children }: {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-[1440px] flex-wrap bg-white">
       <aside aria-label="Menu admin"
-        className="flex max-h-screen w-[264px] shrink-0 flex-col gap-8 rounded-r-[40px] bg-ink px-6 py-8 text-white max-[980px]:max-h-none max-[980px]:w-full max-[980px]:rounded-b-[40px] max-[980px]:rounded-r-none">
+        className="scrollbar-gelap sticky top-0 flex h-screen w-[264px] shrink-0 flex-col gap-8 self-start overflow-y-auto rounded-r-[40px] bg-ink px-6 py-8 text-white max-[980px]:static max-[980px]:h-auto max-[980px]:max-h-none max-[980px]:w-full max-[980px]:overflow-visible max-[980px]:self-auto max-[980px]:rounded-b-[40px] max-[980px]:rounded-r-none">
         <Link href="/" aria-label={`${SITE.nama}, beranda`} className="no-underline [&_span]:text-white"><Logo /></Link>
         <nav aria-label="Menu admin" className="flex flex-1 flex-col gap-1 max-[980px]:flex-row max-[980px]:overflow-x-auto max-[980px]:pb-2">
           {NAV.map(([ikon, nama, href]) => {

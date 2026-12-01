@@ -26,7 +26,6 @@ export async function simpanPengaturan(masukan: InputPengaturan): Promise<HasilP
       ? { bank: masukan.rekening.bank, nomor: masukan.rekening.nomor, atas_nama: masukan.rekening.atasNama }
       : Prisma.JsonNull],
     ['batas_bayar_jam', masukan.batasBayarJam],
-    ['batas_pembatalan_hari', masukan.batasPembatalanHari],
     ['gateway_aktif', masukan.gatewayAktif],
     ['metode_aktif', masukan.metodeAktif],
   ];

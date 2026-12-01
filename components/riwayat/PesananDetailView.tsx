@@ -11,8 +11,9 @@ const rentang = (b: { jamMulai: number; jamSelesai: number }) =>
   `${String(b.jamMulai).padStart(2, '0')}.00–${String(b.jamSelesai).padStart(2, '0')}.00`;
 
 /** Detail pesanan: rincian, linimasa status, alasan penolakan, dan tombol aksi kontekstual. */
-export function PesananDetailView({ pengguna, data, bisaAjukanBatal }: {
-  pengguna: { nama: string }; data: DetailPesanan; bisaAjukanBatal: boolean;
+export function PesananDetailView({ pengguna, data, bisaRefund, bisaJadwalUlang, sudahJadwalUlang }: {
+  pengguna: { nama: string }; data: DetailPesanan;
+  bisaRefund: boolean; bisaJadwalUlang: boolean; sudahJadwalUlang: boolean;
 }) {
   const { kode } = data;
   const aksi: { href: string; label: string; utama?: boolean; bahaya?: boolean; aria?: string }[] = [];
@@ -20,8 +21,11 @@ export function PesananDetailView({ pengguna, data, bisaAjukanBatal }: {
     aksi.push({ href: `/pesanan/${kode}/bayar`, label: 'Lanjutkan Pembayaran', utama: true });
     aksi.push({ href: `/pesanan/${kode}/bayar`, label: 'Batalkan pesanan', aria: 'Batalkan melalui halaman pembayaran' });
   }
-  if (data.status === 'terkonfirmasi' && bisaAjukanBatal) {
-    aksi.push({ href: `/riwayat/${kode}/batal`, label: 'Ajukan pembatalan', bahaya: true });
+  if (data.status === 'terkonfirmasi' && bisaRefund) {
+    aksi.push({ href: `/riwayat/${kode}/batal`, label: 'Ajukan refund', bahaya: true });
+  }
+  if (data.status === 'terkonfirmasi' && bisaJadwalUlang && !sudahJadwalUlang) {
+    aksi.push({ href: `/riwayat/${kode}/jadwal-ulang`, label: 'Ajukan reschedule', utama: true });
   }
   // Refund yang sudah disetujui berarti pesanan selesai diproses — "Pesan ulang" tidak ditawarkan lagi.
   const refundDisetujui = data.pengajuanBatal?.keadaan === 'disetujui';
@@ -59,12 +63,26 @@ export function PesananDetailView({ pengguna, data, bisaAjukanBatal }: {
           {data.status === 'ditolak' && data.alasanPenolakan && (
             <div className="mt-5"><Banner nada="merah" ikon="alert">Bukti ditolak (final): {data.alasanPenolakan} Pesan ulang dengan slot baru.</Banner></div>
           )}
-          {data.status === 'terkonfirmasi' && !bisaAjukanBatal && (
-            <div className="mt-5"><Banner nada="amber" ikon="info" role="status">Batas pembatalan telah terlewati. Pesanan ini berlaku seperti biasa.</Banner></div>
+          {data.status === 'terkonfirmasi' && !bisaRefund && !bisaJadwalUlang && (
+            <div className="mt-5"><Banner nada="amber" ikon="info" role="status">
+              Batas refund H-7 dan reschedule H-1 sudah terlewati. Pesanan ini berlaku seperti biasa.
+            </Banner></div>
+          )}
+          {data.status === 'terkonfirmasi' && !bisaRefund && bisaJadwalUlang && !sudahJadwalUlang && (
+            <div className="mt-5"><Banner nada="amber" ikon="info" role="status">
+              Refund sudah tidak dapat diajukan karena melewati H-7. Kamu masih bisa <strong>reschedule</strong> paling lambat H-1.
+            </Banner></div>
+          )}
+          {data.jadwalUlang && (
+            <div className="mt-5"><Banner nada="teal" ikon="check" role="status">
+              Jadwal sudah diubah dari <strong>{labelPanjang(data.jadwalUlang.tanggalLama)} · {rentang({ jamMulai: data.jadwalUlang.jamMulaiLama, jamSelesai: data.jadwalUlang.jamSelesaiLama })}</strong> menjadi{' '}
+              <strong>{labelPanjang(data.jadwalUlang.tanggalBaru)} · {rentang({ jamMulai: data.jadwalUlang.jamMulaiBaru, jamSelesai: data.jadwalUlang.jamSelesaiBaru })}</strong>.
+              Total pembayaran tidak berubah. Reschedule hanya dapat dilakukan sekali.
+            </Banner></div>
           )}
           {data.pengajuanBatal && (
             <div className="mt-5"><Banner nada="amber" ikon="info" role="status">
-              Pengajuan pembatalan <strong>{data.pengajuanBatal.keadaan === 'menunggu' ? 'menunggu keputusan admin' : data.pengajuanBatal.keadaan}</strong>. Alasan: {data.pengajuanBatal.alasan}
+              Pengajuan refund <strong>{data.pengajuanBatal.keadaan === 'menunggu' ? 'menunggu keputusan admin' : data.pengajuanBatal.keadaan}</strong>. Alasan: {data.pengajuanBatal.alasan}
               {data.pengajuanBatal.catatanAdmin && <> · Catatan admin: {data.pengajuanBatal.catatanAdmin}</>} · Slot tetap terisi sampai diputuskan.
             </Banner></div>
           )}

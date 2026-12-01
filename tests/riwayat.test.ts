@@ -4,15 +4,18 @@ import { hashPassword } from '../lib/auth/crypto.ts';
 import { buatLimiter } from '../lib/auth/ratelimit.ts';
 import { masuk, type AuthDeps } from '../lib/auth/service.ts';
 import { buatHandlersRiwayat } from '../lib/riwayat/handlers.ts';
-import { bisaAjukanBatal, statusTampil, validasiAjuan } from '../lib/riwayat/rules.ts';
-import { AjuanSchema } from '../lib/riwayat/schema.ts';
+import {
+  bisaAjukanJadwalUlang, bisaAjukanRefund, statusTampil, validasiAjuan,
+} from '../lib/riwayat/rules.ts';
+import { AjuanSchema, JadwalUlangSchema } from '../lib/riwayat/schema.ts';
 import { ajukanPembatalan, type PesananAjuan, type RiwayatStore } from '../lib/riwayat/service.ts';
 import { buatMemoryStore as buatAuthMemoryStore } from './helpers/memory-store.ts';
 
 // 18 Nov 2026 = Rabu, 09.00 WIB.
 const NOW = new Date('2026-11-18T02:00:00Z');
 const BESOK = '2026-11-19';
-const DUA_HARI = '2026-11-20';
+const ENAM_HARI = '2026-11-24'; // H-6: refund sudah lewat, reschedule masih boleh
+const TUJUH_HARI = '2026-11-25'; // H-7: refund masih boleh
 const HARI_INI = '2026-11-18';
 
 // ─── Aturan murni ───────────────────────────────────────────────────────────
@@ -27,20 +30,21 @@ test('statusTampil: menunggu pembayaran yang lewat batas tampil kedaluwarsa (BR-
   assert.equal(statusTampil('menunggu_pembayaran', null, NOW), 'menunggu_pembayaran');
 });
 
-test('bisaAjukanBatal: hanya Terkonfirmasi dan paling lambat H-1 (BR-12)', () => {
-  assert.equal(bisaAjukanBatal('terkonfirmasi', DUA_HARI, NOW), true);
-  assert.equal(bisaAjukanBatal('terkonfirmasi', BESOK, NOW), true);
-  assert.equal(bisaAjukanBatal('terkonfirmasi', HARI_INI, NOW), false); // tanggal main = hari ini
-  assert.equal(bisaAjukanBatal('terkonfirmasi', '2026-11-17', NOW), false);
-  assert.equal(bisaAjukanBatal('menunggu_verifikasi', DUA_HARI, NOW), false);
-  assert.equal(bisaAjukanBatal('pengajuan_pembatalan', DUA_HARI, NOW), false);
+test('bisaAjukanRefund: hanya Terkonfirmasi dan paling lambat H-7', () => {
+  assert.equal(bisaAjukanRefund('terkonfirmasi', TUJUH_HARI, NOW), true); // tepat H-7
+  assert.equal(bisaAjukanRefund('terkonfirmasi', '2026-11-26', NOW), true);
+  assert.equal(bisaAjukanRefund('terkonfirmasi', ENAM_HARI, NOW), false); // H-6 sudah lewat
+  assert.equal(bisaAjukanRefund('terkonfirmasi', HARI_INI, NOW), false);
+  assert.equal(bisaAjukanRefund('menunggu_verifikasi', TUJUH_HARI, NOW), false);
+  assert.equal(bisaAjukanRefund('pengajuan_pembatalan', TUJUH_HARI, NOW), false);
 });
 
-test('bisaAjukanBatal: batas hari mengikuti Pengaturan (H-2 menolak H-1)', () => {
-  assert.equal(bisaAjukanBatal('terkonfirmasi', BESOK, NOW, 2), false); // H-1 sudah lewat batas 2 hari
-  assert.equal(bisaAjukanBatal('terkonfirmasi', DUA_HARI, NOW, 2), true); // H-2 masih boleh
-  assert.equal(bisaAjukanBatal('terkonfirmasi', '2026-11-21', NOW, 3), true); // H-3
-  assert.equal(bisaAjukanBatal('terkonfirmasi', '2026-11-21', NOW, 7), false); // H-3 < H-7
+test('bisaAjukanJadwalUlang: H-6 s/d H-1 saat refund tidak berlaku, bukan H-7/H-0', () => {
+  assert.equal(bisaAjukanJadwalUlang('terkonfirmasi', ENAM_HARI, NOW), true); // H-6
+  assert.equal(bisaAjukanJadwalUlang('terkonfirmasi', BESOK, NOW), true); // H-1
+  assert.equal(bisaAjukanJadwalUlang('terkonfirmasi', TUJUH_HARI, NOW), false); // refund masih bisa
+  assert.equal(bisaAjukanJadwalUlang('terkonfirmasi', HARI_INI, NOW), false); // H-0
+  assert.equal(bisaAjukanJadwalUlang('menunggu_verifikasi', ENAM_HARI, NOW), false);
 });
 
 test('validasiAjuan: alasan minimal 10 karakter dan data rekening wajib (FR-CAN-02)', () => {
@@ -57,6 +61,7 @@ test('validasiAjuan: alasan minimal 10 karakter dan data rekening wajib (FR-CAN-
 function buatStore(awal: PesananAjuan | null) {
   let pesanan = awal;
   const tersimpan: Parameters<RiwayatStore['ajukan']>[0][] = [];
+  const dipindah: Parameters<RiwayatStore['pindahkanJadwal']>[0][] = [];
   const store: RiwayatStore = {
     async cariPesananMilik(_kode, penggunaId) {
       return pesanan && pesanan.penggunaId === penggunaId ? pesanan : null;
@@ -67,12 +72,25 @@ function buatStore(awal: PesananAjuan | null) {
       pesanan = { ...pesanan, status: 'pengajuan_pembatalan', sudahDiajukan: true };
       return true;
     },
+    async pindahkanJadwal(d) {
+      if (!pesanan || pesanan.status !== 'terkonfirmasi' || pesanan.sudahDijadwalkan) return 'status';
+      dipindah.push(d);
+      pesanan = {
+        ...pesanan, tanggal: d.tanggalBaru, jamMulai: d.jamMulaiBaru, jamSelesai: d.jamSelesaiBaru,
+        jumlahJam: d.jamSelesaiBaru - d.jamMulaiBaru, sudahDijadwalkan: true,
+      };
+      return 'ok';
+    },
   };
-  return { store, tersimpan };
+  return { store, tersimpan, dipindah };
 }
 
 const AJUAN = { alasan: 'Turnamen dibatalkan karena cuaca.', namaBank: 'BCA', nomorRekening: '1234 567 890', atasNama: 'Rani Putri' };
-const PESANAN: PesananAjuan = { id: 10, penggunaId: 7, status: 'terkonfirmasi', tanggal: DUA_HARI, sudahDiajukan: false };
+const PESANAN: PesananAjuan = {
+  id: 10, penggunaId: 7, status: 'terkonfirmasi', tanggal: TUJUH_HARI,
+  lapanganId: 3, jamMulai: 9, jamSelesai: 11, jumlahJam: 2, totalHarga: 200_000,
+  sudahDiajukan: false, sudahDijadwalkan: false,
+};
 
 const ajukanDengan = (pesanan: PesananAjuan | null, ajuan = AJUAN, kode = 'FGO-UJI01') => {
   const s = buatStore(pesanan);
@@ -81,13 +99,14 @@ const ajukanDengan = (pesanan: PesananAjuan | null, ajuan = AJUAN, kode = 'FGO-U
   }).then((hasil) => ({ ...s, hasil }));
 };
 
-test('ajukanPembatalan: kepemilikan, status, H-1, satu pengajuan, lalu transaksi (FR-CAN-01…04)', async () => {
+test('ajukanPembatalan: kepemilikan, status, H-7, satu pengajuan, lalu transaksi (FR-CAN-01…04)', async () => {
   assert.deepEqual((await ajukanDengan(null)).hasil, { ok: false, kode: 'TIDAK_DITEMUKAN' });
   assert.deepEqual((await ajukanDengan({ ...PESANAN, penggunaId: 99 })).hasil, { ok: false, kode: 'TIDAK_DITEMUKAN' });
 
   assert.deepEqual((await ajukanDengan({ ...PESANAN, status: 'menunggu_verifikasi' })).hasil, { ok: false, kode: 'STATUS_BERUBAH' });
   assert.deepEqual((await ajukanDengan({ ...PESANAN, status: 'pengajuan_pembatalan' })).hasil, { ok: false, kode: 'SUDAH_DIAJUKAN' });
   assert.deepEqual((await ajukanDengan({ ...PESANAN, sudahDiajukan: true })).hasil, { ok: false, kode: 'SUDAH_DIAJUKAN' });
+  assert.deepEqual((await ajukanDengan({ ...PESANAN, tanggal: ENAM_HARI })).hasil, { ok: false, kode: 'LEWAT_BATAS' });
   assert.deepEqual((await ajukanDengan({ ...PESANAN, tanggal: HARI_INI })).hasil, { ok: false, kode: 'LEWAT_BATAS' });
 
   const validasi = await ajukanDengan(PESANAN, { ...AJUAN, alasan: 'pendek' });
@@ -122,8 +141,12 @@ async function siapkanHandler(pesanan: PesananAjuan | null = PESANAN) {
   };
   const s = buatStore(pesanan);
   const h = buatHandlersRiwayat({
-    store: s.store, sekarang: () => NOW, auth: authDeps, skema: AjuanSchema,
-    limiter: { ajuan: buatLimiter({ maks: 100, jendelaMs: 60_000, sekarang: () => NOW.getTime() }) },
+    store: s.store, sekarang: () => NOW, auth: authDeps,
+    skema: AjuanSchema, skemaJadwalUlang: JadwalUlangSchema,
+    limiter: {
+      ajuan: buatLimiter({ maks: 100, jendelaMs: 60_000, sekarang: () => NOW.getTime() }),
+      jadwalUlang: buatLimiter({ maks: 100, jendelaMs: 60_000, sekarang: () => NOW.getTime() }),
+    },
   });
   return { h, token, tersimpan: s.tersimpan };
 }
@@ -165,13 +188,13 @@ test('handler batal-ajuan: 200 lalu 409 untuk pengajuan kedua (FR-CAN-04)', asyn
   assert.equal((await b.json()).kode, 'SUDAH_DIAJUKAN');
 });
 
-test('handler batal-ajuan: 409 saat status berubah atau batas H-1 lewat', async () => {
+test('handler batal-ajuan: 409 saat status berubah atau batas H-7 lewat', async () => {
   const bukan = await siapkanHandler({ ...PESANAN, status: 'menunggu_pembayaran' });
   const r1 = await bukan.h.ajukan(req(BODY, await bukan.token('rani@email.com')), KODE);
   assert.equal(r1.status, 409);
   assert.equal((await r1.json()).kode, 'STATUS_BERUBAH');
 
-  const telat = await siapkanHandler({ ...PESANAN, tanggal: HARI_INI });
+  const telat = await siapkanHandler({ ...PESANAN, tanggal: ENAM_HARI });
   const r2 = await telat.h.ajukan(req(BODY, await telat.token('rani@email.com')), KODE);
   assert.equal(r2.status, 409);
   assert.equal((await r2.json()).kode, 'LEWAT_BATAS');

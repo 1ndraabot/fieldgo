@@ -24,23 +24,6 @@ export function Td({ children, kanan = false, strong = false }: { children: Reac
   return <td className={`px-5 py-4 align-middle ${kanan ? 'text-right' : ''} ${strong ? 'font-semibold' : ''}`}>{children}</td>;
 }
 
-/** Pemilih lapangan berupa pil tautan (?lapangan=id). */
-export function PilihLapangan({ daftar, aktifId, basis }: { daftar: { id: number; nama: string }[]; aktifId: number; basis: string }) {
-  return (
-    <nav aria-label="Pilih lapangan" className="flex flex-wrap gap-2.5">
-      {daftar.map((l) => {
-        const on = l.id === aktifId;
-        return (
-          <Link key={l.id} href={`${basis}?lapangan=${l.id}`} aria-current={on ? 'true' : undefined}
-            className={`flex h-11 items-center rounded-full border-[1.5px] px-5 text-[14px] font-bold no-underline ${on ? 'border-ink bg-ink text-white' : 'border-line bg-mist text-ink'}`}>
-            {l.nama}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 /** Pil tautan generik untuk filter (?k=v). */
 export function PilFilter({ daftar, aktif, basis, namaParam }: {
   daftar: { nilai: string; label: string }[]; aktif: string; basis: string; namaParam: string;

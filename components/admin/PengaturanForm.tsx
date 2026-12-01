@@ -16,7 +16,6 @@ export default function PengaturanForm({ data }: { data: Pengaturan }) {
   const [nomor, setNomor] = useState(data.rekening?.nomor ?? '');
   const [atasNama, setAtasNama] = useState(data.rekening?.atasNama ?? '');
   const [bayarJam, setBayarJam] = useState(String(data.batasBayarJam));
-  const [batalHari, setBatalHari] = useState(String(data.batasPembatalanHari));
   const [gatewayAktif, setGatewayAktif] = useState(data.gatewayAktif);
   const [metode, setMetode] = useState<string[]>(data.metodeAktif);
   const [galat, setGalat] = useState('');
@@ -28,7 +27,6 @@ export default function PengaturanForm({ data }: { data: Pengaturan }) {
     setNomor(data.rekening?.nomor ?? '');
     setAtasNama(data.rekening?.atasNama ?? '');
     setBayarJam(String(data.batasBayarJam));
-    setBatalHari(String(data.batasPembatalanHari));
     setGatewayAktif(data.gatewayAktif);
     setMetode(data.metodeAktif);
     setPesan(null);
@@ -37,18 +35,16 @@ export default function PengaturanForm({ data }: { data: Pengaturan }) {
 
   async function simpan(e: FormEvent) {
     e.preventDefault();
-    const jam = Number(bayarJam), hari = Number(batalHari);
+    const jam = Number(bayarJam);
     if (!nomor.trim() && (bank.trim() || atasNama.trim())) { setGalat('Nomor rekening wajib diisi bila bank/atas nama diisi.'); return; }
     if (!atasNama.trim() && nomor.trim()) { setGalat('Nama pemilik rekening wajib diisi.'); return; }
     if (!Number.isInteger(jam) || jam < 1 || jam > 72) { setGalat('Batas bayar antara 1–72 jam.'); return; }
-    if (!Number.isInteger(hari) || hari < 1 || hari > 7) { setGalat('Batas pembatalan antara 1–7 hari.'); return; }
     setGalat('');
     setKirim(true);
     setPesan(null);
     const h = await kirimApi('/api/admin/pengaturan', 'POST', {
       rekening: nomor.trim() ? { bank, nomor, atasNama } : null,
       batasBayarJam: jam,
-      batasPembatalanHari: hari,
       gatewayAktif,
       metodeAktif: metode,
     });
@@ -96,14 +92,17 @@ export default function PengaturanForm({ data }: { data: Pengaturan }) {
             <TeksInput id="bayarJam" value={bayarJam} onChange={(v) => { setBayarJam(v.replace(/[^\d]/g, '')); setGalat(''); }}
               autoComplete="off" type="number" placeholder="1" />
           </Field>
-          <Field id="batalHari" label="Batas pengajuan batal (hari sebelum main)">
-            <TeksInput id="batalHari" value={batalHari} onChange={(v) => { setBatalHari(v.replace(/[^\d]/g, '')); setGalat(''); }}
-              autoComplete="off" type="number" placeholder="1" />
-          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-bold">Kebijakan refund &amp; reschedule</span>
+            <div className="flex h-[54px] items-center rounded-[18px] border-[1.5px] border-line bg-mist px-[14px] text-sm font-semibold text-muted">
+              Refund maks. H-7 · Reschedule maks. H-1
+            </div>
+          </div>
         </div>
         <p className="m-0 text-[13px] leading-relaxed text-muted">
-          Batas bayar dihitung dari pesanan dibuat dan tidak pernah melewati jam mulai main. Batas pembatalan
-          menentukan paling lambat H-berapa penyewa boleh mengajukan pembatalan.
+          Batas bayar dihitung dari pesanan dibuat dan tidak pernah melewati jam mulai main. Refund hanya dapat
+          diajukan paling lambat H-7 sebelum tanggal main; bila sudah lewat, penyewa dapat menjadwalkan ulang
+          paling lambat H-1. Kebijakan ini tetap dan tidak dapat diubah dari panel.
         </p>
       </fieldset>
 

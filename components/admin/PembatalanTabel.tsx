@@ -16,7 +16,7 @@ const catatanHangat = (nama: string) =>
   `Terima kasih sudah bermain di FieldGo, Kak ${nama}! Kami senang kamu memilih lapangan kami. ` +
   'Semoga bisa bermain lagi di lain waktu, ya. Sampai jumpa!';
 
-/** Antrean pengajuan pembatalan penyewa (FR-ADM-07, BR-13): setujui → refund, tolak → kembali Terkonfirmasi. */
+/** Antrean pengajuan refund penyewa (FR-ADM-07, BR-13): setujui → Dibatalkan + refund, tolak → kembali Terkonfirmasi. */
 export function PembatalanTabel({ baris }: { baris: BarisBatal[] }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
@@ -51,7 +51,7 @@ export function PembatalanTabel({ baris }: { baris: BarisBatal[] }) {
     setPesan({
       nada: 'teal',
       teks: aksi === 'setujui'
-        ? `Pembatalan ${kode} disetujui — pesanan Dibatalkan, slot bebas, dan refund dibuat menuju rekening penyewa.`
+        ? `Refund ${kode} disetujui — pesanan Dibatalkan, slot bebas, dan refund dibuat menuju rekening penyewa.`
         : `Pengajuan ${kode} ditolak — pesanan kembali Terkonfirmasi dan slot tetap terisi.`,
     });
     router.refresh();
@@ -64,7 +64,7 @@ export function PembatalanTabel({ baris }: { baris: BarisBatal[] }) {
       {panel && (
         <div className="mb-4 flex flex-col gap-3 rounded-[22px] border-[1.5px] border-[#E0A800] bg-[#FFF8E1] p-5">
           <div className="text-sm font-semibold">
-            {panel.aksi === 'setujui' ? 'Setujui' : 'Tolak'} pembatalan pesanan <b>{panel.baris.kode}</b> ({panel.baris.penyewa})?
+            {panel.aksi === 'setujui' ? 'Setujui' : 'Tolak'} pengajuan refund pesanan <b>{panel.baris.kode}</b> ({panel.baris.penyewa})?
           </div>
           <p className="m-0 text-[13px] leading-relaxed text-muted">
             {panel.aksi === 'setujui'
@@ -84,12 +84,12 @@ export function PembatalanTabel({ baris }: { baris: BarisBatal[] }) {
             <textarea value={panel.catatan} onChange={(e) => setPanel({ ...panel, catatan: e.target.value })}
               rows={3} maxLength={500}
               className="rounded-2xl border-[1.5px] border-line bg-white px-4 py-3 text-[14px] font-normal"
-              placeholder={panel.aksi === 'setujui' ? 'Mis. disetujui penuh; refund dikirim hari ini.' : 'Mis. jadwal masih 2 jam lagi — sesuai kebijakan tidak dapat dibatalkan.'} />
+              placeholder={panel.aksi === 'setujui' ? 'Mis. disetujui penuh; refund dikirim hari ini.' : 'Mis. pengajuan melewati batas H-7 — sesuai kebijakan tidak dapat diproses.'} />
           </label>
           <div className="flex flex-wrap gap-2.5">
             <button type="button" onClick={putuskan} disabled={kirim}
               className="btn h-10 cursor-pointer rounded-full bg-brand px-5 text-[13px] font-bold text-white disabled:opacity-60">
-              {kirim ? 'Menyimpan…' : panel.aksi === 'setujui' ? 'Ya, setujui pembatalan' : 'Ya, tolak pengajuan'}
+              {kirim ? 'Menyimpan…' : panel.aksi === 'setujui' ? 'Ya, setujui refund' : 'Ya, tolak pengajuan'}
             </button>
             <button type="button" onClick={() => setPanel(null)} disabled={kirim}
               className="btn h-10 cursor-pointer rounded-full border-[1.5px] border-ink bg-white px-5 text-[13px] font-bold">
@@ -100,9 +100,9 @@ export function PembatalanTabel({ baris }: { baris: BarisBatal[] }) {
       )}
 
       {baris.length === 0 ? (
-        <Tabel ariaLabel="Antrean pengajuan pembatalan" head={['Kode']} kosong="Antrean kosong — semua pengajuan sudah diputuskan." />
+        <Tabel ariaLabel="Antrean pengajuan refund" head={['Kode']} kosong="Antrean kosong — semua pengajuan sudah diputuskan." />
       ) : (
-        <Tabel ariaLabel="Antrean pengajuan pembatalan" head={['Kode', 'Penyewa', 'Alasan', 'Jadwal main', 'Rekening refund', 'Aksi']}>
+        <Tabel ariaLabel="Antrean pengajuan refund" head={['Kode', 'Penyewa', 'Alasan', 'Jadwal main', 'Rekening refund', 'Aksi']}>
           {baris.map((b) => (
             <tr key={b.kode} className="border-b border-line last:border-b-0 hover:bg-mist/60">
               <Td strong>{b.kode}</Td>
@@ -118,11 +118,11 @@ export function PembatalanTabel({ baris }: { baris: BarisBatal[] }) {
               </Td>
               <Td kanan>
                 <div className="flex justify-end gap-2">
-                  <button type="button" onClick={() => buka(b, 'setujui')} aria-label={`Setujui batal ${b.kode}`}
+                  <button type="button" onClick={() => buka(b, 'setujui')} aria-label={`Setujui refund ${b.kode}`}
                     className="btn inline-flex h-10 cursor-pointer items-center rounded-full bg-brand px-4 text-[13px] font-bold text-white">
                     Setujui
                   </button>
-                  <button type="button" onClick={() => buka(b, 'tolak')} aria-label={`Tolak batal ${b.kode}`}
+                  <button type="button" onClick={() => buka(b, 'tolak')} aria-label={`Tolak refund ${b.kode}`}
                     className="btn inline-flex h-10 cursor-pointer items-center rounded-full border-[1.5px] border-ink bg-white px-4 text-[13px] font-bold">
                     Tolak
                   </button>
@@ -133,7 +133,7 @@ export function PembatalanTabel({ baris }: { baris: BarisBatal[] }) {
         </Tabel>
       )}
       <Catatan>
-        Selama pengajuan diproses slot tetap terisi. Menyetujui mengubah status menjadi <strong>Dibatalkan</strong>,
+        Selama pengajuan refund diproses slot tetap terisi. Menyetujui mengubah status menjadi <strong>Dibatalkan</strong>,
         melepas slot, dan membuat refund (gateway bila pembayaran lewat gateway, manual bila tidak). Menolak mengembalikan
         status ke <strong>Terkonfirmasi</strong> dan wajib disertai catatan.
       </Catatan>

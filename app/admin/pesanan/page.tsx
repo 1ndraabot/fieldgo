@@ -7,8 +7,7 @@ import { wajibAdmin } from '@/lib/auth/session';
 export const metadata: Metadata = { title: 'FieldGo — Admin · Pesanan' };
 
 const SAH: StatusPesanan[] = [
-  'menunggu_pembayaran', 'menunggu_verifikasi', 'terkonfirmasi', 'pengajuan_pembatalan',
-  'selesai', 'dibatalkan', 'ditolak', 'kedaluwarsa',
+  'menunggu_pembayaran', 'terkonfirmasi', 'pengajuan_pembatalan', 'dibatalkan', 'kedaluwarsa',
 ];
 
 // Daftar pesanan admin (FR-ADM-08): pencarian q + filter status + halaman, semuanya di server.
