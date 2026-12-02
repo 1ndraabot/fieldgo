@@ -43,16 +43,17 @@ const AKUN = [
 async function seedAkun() {
   const sekarang = new Date();
   for (const a of AKUN) {
-    await db.pengguna.upsert({
-      where: { email: a.email },
-      update: {},
-      create: {
-        nama: a.nama, email: a.email, nomorKontak: '081200000000', peran: a.peran,
-        kataSandi: await hashPassword(a.sandi),
-        emailTerverifikasiPada: a.verifikasi ? sekarang : null,
-        dinonaktifkanPada: a.nonaktif ? sekarang : null,
-      },
-    });
+    const data = {
+      nama: a.nama, nomorKontak: '081200000000', peran: a.peran,
+      kataSandi: await hashPassword(a.sandi),
+      emailTerverifikasiPada: a.verifikasi ? sekarang : null,
+      dinonaktifkanPada: a.nonaktif ? sekarang : null,
+    };
+    // find-then-update/create (bukan upsert): DB memakai indeks unik lower(email),
+    // sehingga upsert Prisma pada kolom email tidak dapat dipakai.
+    const ada = await db.pengguna.findFirst({ where: { email: { equals: a.email, mode: 'insensitive' } }, select: { id: true } });
+    if (ada) await db.pengguna.update({ where: { id: ada.id }, data });
+    else await db.pengguna.create({ data: { ...data, email: a.email } });
   }
   console.log(`Seed akun dummy: ${AKUN.length} akun.`);
 }

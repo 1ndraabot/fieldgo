@@ -1,15 +1,16 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { Modal } from '@/components/admin/Modal';
 import { Catatan, Tabel, Td } from '@/components/admin/ui';
 import { Banner } from '@/components/auth/ui';
 import { PetaPilihLokasi } from '@/components/peta/PetaDinamis';
-import type { BarisLapanganAdmin, LapanganEdit, MasterLapangan } from '@/lib/admin/lapangan/data';
+import type { BarisLapanganAdmin, FotoAdmin, LapanganEdit, MasterLapangan } from '@/lib/admin/lapangan/data';
 import { formatRupiah } from '@/lib/format';
 import { kirimApi } from './api';
+import { PanelFotoLapangan } from './PanelFotoLapangan';
 
 type FormLapangan = {
   id: number | null;
@@ -92,18 +93,29 @@ export function KelolaLapanganView({ daftar, detail, master }: {
 }) {
   const router = useRouter();
   const [form, setForm] = useState<FormLapangan | null>(null);
+  const [fotoForm, setFotoForm] = useState<FotoAdmin[]>([]);
   const [pesan, setPesan] = useState<{ nada: 'merah' | 'teal'; teks: string } | null>(null);
   const [sibuk, setSibuk] = useState(false);
   const [konfirmasi, setKonfirmasi] = useState<BarisLapanganAdmin | null>(null);
   const [tambahMaster, setTambahMaster] = useState<KelompokMaster | null>(null);
   const [namaMaster, setNamaMaster] = useState('');
 
+  // Data server terbaru (router.refresh) selalu menimpa daftar foto modal yang sedang terbuka.
+  const idFormRef = useRef<number | null>(null);
+  idFormRef.current = form?.id ?? null;
+  useEffect(() => {
+    const id = idFormRef.current;
+    if (id === null) return;
+    const l = detail.find((x) => x.id === id);
+    if (l) setFotoForm(l.foto);
+  }, [detail]);
+
   const ubah = <K extends keyof FormLapangan>(k: K, v: FormLapangan[K]) =>
     setForm((f) => (f ? { ...f, [k]: v } : f));
 
   function bukaUbah(id: number) {
     const l = detail.find((x) => x.id === id);
-    if (l) { setForm(formDari(l)); setPesan(null); }
+    if (l) { setForm(formDari(l)); setFotoForm(l.foto); setPesan(null); }
   }
 
   function bukaTambah() {
@@ -148,8 +160,16 @@ export function KelolaLapanganView({ daftar, detail, master }: {
       setPesan({ nada: 'merah', teks: h.pesan ?? 'Lapangan gagal disimpan.' });
       return;
     }
-    setForm(null);
-    setPesan({ nada: 'teal', teks: form.id === null ? 'Lapangan ditambahkan.' : 'Lapangan diperbarui.' });
+    if (form.id === null) {
+      // Lapangan baru: modal tetap terbuka dan beralih ke mode ubah agar admin langsung bisa mengunggah foto.
+      const idBaru = typeof h.data === 'number' ? h.data : Number(h.data);
+      setForm((f) => (f ? { ...f, id: idBaru } : f));
+      setFotoForm([]);
+      setPesan({ nada: 'teal', teks: 'Lapangan ditambahkan. Unggah foto di bagian bawah bila sudah siap.' });
+    } else {
+      setForm(null);
+      setPesan({ nada: 'teal', teks: 'Lapangan diperbarui.' });
+    }
     router.refresh();
   }
 
@@ -308,6 +328,17 @@ export function KelolaLapanganView({ daftar, detail, master }: {
               <input type="checkbox" className="size-4 accent-[#0E8A4A]" checked={form.aktif} onChange={(e) => ubah('aktif', e.target.checked)} />
               Tampilkan di halaman publik (aktif)
             </label>
+
+            {/* Foto lapangan: hanya setelah lapangan punya id (kunci storage memakai id) */}
+            <div className="mt-5">
+              {form.id === null ? (
+                <p className="m-0 rounded-[20px] border-[1.5px] border-dashed border-line px-4 py-3 text-[13px] leading-relaxed text-muted">
+                  Foto bisa ditambahkan setelah lapangan disimpan — modal tetap terbuka otomatis setelah menambah.
+                </p>
+              ) : (
+                <PanelFotoLapangan lapanganId={form.id} foto={fotoForm} onBerubah={() => router.refresh()} />
+              )}
+            </div>
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <button type="submit" disabled={sibuk || master.jenis.length === 0}

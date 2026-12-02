@@ -3,6 +3,7 @@ import { DEMO } from '../../demo.ts';
 import {
   getAdminJamOperasional, getAdminLapangan, getAdminTarif, getLapanganDetail,
 } from '../../demo-fe.ts';
+import { urlFoto } from '../../foto.ts';
 import { wibSekarang } from '../../format.ts';
 import type { AturanTarif, BarisJam } from './rules.ts';
 
@@ -16,6 +17,13 @@ export type BarisLapanganAdmin = {
   jumlahPesananMendatang: number;
 };
 
+export type FotoAdmin = {
+  id: number;
+  url: string | null;
+  urutan: number;
+  fotoUtama: boolean;
+};
+
 export type LapanganEdit = {
   id: number;
   nama: string;
@@ -26,6 +34,7 @@ export type LapanganEdit = {
   longitude: number | null;
   aktif: boolean;
   fasilitasIds: number[];
+  foto: FotoAdmin[];
 };
 
 export type MasterItem = { id: number; nama: string; jumlahLapangan: number };
@@ -80,7 +89,7 @@ export async function getLapanganEdit(id: number): Promise<LapanganEdit | null> 
     if (!d || !ringkas) return null;
     return {
       id, nama: d.nama, jenisOlahragaId: id, deskripsi: d.deskripsi, alamat: d.alamat,
-      latitude: null, longitude: null, aktif: ringkas.aktif, fasilitasIds: [],
+      latitude: null, longitude: null, aktif: ringkas.aktif, fasilitasIds: [], foto: [],
     };
   }
 
@@ -90,6 +99,10 @@ export async function getLapanganEdit(id: number): Promise<LapanganEdit | null> 
       id: true, nama: true, jenisOlahragaId: true, deskripsi: true, alamat: true,
       latitude: true, longitude: true, aktif: true,
       fasilitas: { select: { fasilitasId: true } },
+      foto: {
+        select: { id: true, berkas: true, urutan: true, fotoUtama: true },
+        orderBy: [{ fotoUtama: 'desc' }, { urutan: 'asc' }, { id: 'asc' }],
+      },
     },
   });
   if (!l) return null;
@@ -103,6 +116,9 @@ export async function getLapanganEdit(id: number): Promise<LapanganEdit | null> 
     longitude: l.longitude === null ? null : Number(l.longitude),
     aktif: l.aktif,
     fasilitasIds: l.fasilitas.map((f) => f.fasilitasId),
+    foto: l.foto.map((f) => ({
+      id: f.id, url: urlFoto(f.berkas), urutan: f.urutan, fotoUtama: f.fotoUtama,
+    })),
   };
 }
 

@@ -60,3 +60,17 @@ Kode `FGO-DEMO-0003` cocok untuk mencoba pembatalan pesanan yang belum dibayar (
 1. Isi `.env`: `DATABASE_URL`, `DIRECT_URL`, `APP_URL`, dan opsional `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` untuk bukti pembayaran.
 2. `npx prisma generate` â†’ `npx prisma migrate dev --name init` â†’ `npm run db:seed`.
 3. `npm run dev` â€” semua jalur sekarang berbasis basis data asli; mode demo mati otomatis.
+
+## 7. Akun Demo dengan Basis Data (`db:seed-demo`)
+
+Saat `DATABASE_URL` terisi, sesi nyata membutuhkan akun sungguhan. `npm run db:seed-demo` membuat/memperbaiki akun demo berikut secara **idempoten** (aman dijalankan berulang):
+
+| Field | Nilai |
+|---|---|
+| Email | `penyewa@contoh.id` |
+| Sandi | `Penyewa123!` |
+| Peran | `penyewa` |
+| `emailTerverifikasiPada` | Selalu diisi (terverifikasi) |
+| `dinonaktifkanPada` | Selalu dikosongkan (aktif) |
+
+Skrip (`prisma/seed-demo.ts`) me-reset nama, kontak, sandi, dan status verifikasi akun tersebut ke nilai terdokumentasi pada setiap dijalankan - berguna saat akun demo perlu "dipulihkan" untuk review. Kredensial ini **khusus pengembangan/demo**, jangan pernah dipakai di produksi nyata. Sementara itu `prisma/seed-awal.ts` (Supabase) juga menyematkan akun demo yang sama.

@@ -26,6 +26,8 @@ export type LapanganDetail = {
   deskripsi: string; alamat: string; koordinat: string; kapasitas: string;
   latitude: number | null; longitude: number | null;
   fasilitas: string[];
+  /** URL foto asli yang diunggah admin (urut); kosong → tampilan memakai ilustrasi. */
+  foto: string[];
   jamOperasional: BarisJamOperasional[];
   tarif: AturanTarif[];
   slotAktif: { tanggal: string; jam: number; status: StatusPesanan; batasBayarPada: Date | null }[];
@@ -33,7 +35,7 @@ export type LapanganDetail = {
 
 const JAM_BUKA_STANDAR: BarisJamOperasional[] = [1, 2, 3, 4, 5, 6, 7].map((hari) => ({ hari, buka: true, jamBuka: 6, jamTutup: 24 }));
 
-type DasarLapangan = Omit<LapanganDetail, 'slotAktif' | 'ilustrasi'> & { ilustrasi?: Ilustrasi };
+type DasarLapangan = Omit<LapanganDetail, 'slotAktif' | 'ilustrasi' | 'foto'> & { ilustrasi?: Ilustrasi };
 
 const DASAR: DasarLapangan[] = [
   {
@@ -135,7 +137,7 @@ const slotAktifUntuk = (id: number, now: Date) => {
 export function getLapanganDetail(id: number, now = new Date()): LapanganDetail | null {
   const d = DASAR.find((x) => x.id === id);
   if (!d) return null;
-  return { ...d, ilustrasi: d.ilustrasi ?? ilustrasiUntuk(d.olahraga), slotAktif: slotAktifUntuk(id, now) };
+  return { ...d, ilustrasi: d.ilustrasi ?? ilustrasiUntuk(d.olahraga), foto: [], slotAktif: slotAktifUntuk(id, now) };
 }
 
 // ─── Riwayat penyewa (dummy sesi: Rani Putri) ───────────────────────────────

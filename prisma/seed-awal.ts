@@ -1,4 +1,4 @@
-// Seed awal untuk FieldGo di Supabase: hanya lapangan (dummy) + akun admin.
+// Seed awal untuk FieldGo di Supabase: lapangan (dummy) + akun admin + akun demo penyewa.
 // Idempoten: lapangan dilewati bila sudah ada; akun di-upsert. Jalankan: npm run db:seed-awal
 // Pesanan dummy TIDAK dibuat (lihat prisma/seed.ts bila diperlukan untuk demo).
 import { PrismaClient } from '@prisma/client';
@@ -38,21 +38,43 @@ async function seedLapangan() {
 const ADMIN = { nama: 'Admin FieldGo', email: 'admin@contoh.id', sandi: 'Admin123!' };
 
 async function seedAdmin() {
-  const ada = await db.pengguna.upsert({
-    where: { email: ADMIN.email },
-    update: {},
-    create: {
-      nama: ADMIN.nama, email: ADMIN.email, nomorKontak: '081200000000', peran: 'admin',
-      kataSandi: await hashPassword(ADMIN.sandi),
-      emailTerverifikasiPada: new Date(),
-    },
-  });
-  console.log(`Seed admin: ${ada.email} (peran ${ada.peran}).`);
+  const data = {
+    nama: ADMIN.nama, nomorKontak: '081200000000', peran: 'admin' as const,
+    kataSandi: await hashPassword(ADMIN.sandi),
+    emailTerverifikasiPada: new Date(),
+  };
+  // find-then-update/create: DB memakai indeks unik lower(email), upsert Prisma tidak dapat dipakai.
+  const ada = await db.pengguna.findFirst({ where: { email: { equals: ADMIN.email, mode: 'insensitive' } }, select: { id: true } });
+  const ada2 = ada
+    ? await db.pengguna.update({ where: { id: ada.id }, data })
+    : await db.pengguna.create({ data: { ...data, email: ADMIN.email } });
+  console.log(`Seed admin: ${ada2.email} (peran ${ada2.peran}).`);
+}
+
+// Akun demo penyewa: email terverifikasi dan aktif, sehingga bisa langsung dipakai untuk review.
+const DEMO = { nama: 'Rani Putri', email: 'penyewa@contoh.id', sandi: 'Penyewa123!' } as const;
+
+async function seedDemo() {
+  const sekarang = new Date();
+  const data = {
+    nama: DEMO.nama, nomorKontak: '081200000000', peran: 'penyewa' as const,
+    kataSandi: await hashPassword(DEMO.sandi),
+    emailTerverifikasiPada: sekarang,
+    dinonaktifkanPada: null,
+  };
+  // Idempoten: akun yang sudah ada ikut diperbaiki agar kredensial demo selalu valid.
+  // find-then-update/create: DB memakai indeks unik lower(email), upsert Prisma tidak dapat dipakai.
+  const ada = await db.pengguna.findFirst({ where: { email: { equals: DEMO.email, mode: 'insensitive' } }, select: { id: true } });
+  const akun = ada
+    ? await db.pengguna.update({ where: { id: ada.id }, data })
+    : await db.pengguna.create({ data: { ...data, email: DEMO.email } });
+  console.log(`Seed akun demo: ${akun.email} (penyewa, terverifikasi).`);
 }
 
 async function main() {
   await seedLapangan();
   await seedAdmin();
+  await seedDemo();
 }
 
 main()

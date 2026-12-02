@@ -132,12 +132,14 @@ model LapanganFasilitas {
 }
 
 model FotoLapangan {
-  id         Int      @id @default(autoincrement())
-  lapanganId Int      @map("lapangan_id")
-  berkas     String // kunci objek di storage
-  urutan     Int      @default(0)
-  fotoUtama  Boolean  @default(false) @map("foto_utama")
-  lapangan   Lapangan @relation(fields: [lapanganId], references: [id])
+  id          Int      @id @default(autoincrement())
+  lapanganId  Int      @map("lapangan_id")
+  berkas      String // kunci objek di storage
+  tipeBerkas  String   @map("tipe_berkas")
+  ukuranBerkas Int     @map("ukuran_berkas")
+  urutan      Int      @default(0)
+  fotoUtama   Boolean  @default(false) @map("foto_utama")
+  lapangan    Lapangan @relation(fields: [lapanganId], references: [id])
 
   @@index([lapanganId])
   @@map("foto_lapangan")

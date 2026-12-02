@@ -12,7 +12,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "db:seed-awal": "tsx prisma/seed-awal.ts"
+    "db:seed-awal": "tsx prisma/seed-awal.ts",
+    "db:seed-demo": "tsx prisma/seed-demo.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

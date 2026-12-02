@@ -2,6 +2,7 @@ import { ilustrasiUntuk } from './beranda.ts';
 import { db } from './db.ts';
 import { DEMO } from './demo.ts';
 import { getLapanganDetail, type LapanganDetail } from './demo-fe.ts';
+import { urlFoto } from './foto.ts';
 import { tanggalKeDate } from './pesan/rules.ts';
 import { computeSlotStatuses, type SlotInfo } from './slots.ts';
 
@@ -34,6 +35,11 @@ export async function getHalamanLapangan(
     include: {
       jenisOlahraga: true, tarif: true, jamOperasional: true,
       fasilitas: { select: { fasilitas: { select: { nama: true } } } },
+      // Foto utama selalu jadi elemen pertama (hero); sisanya mengikuti urutan unggah.
+      foto: {
+        select: { berkas: true },
+        orderBy: [{ fotoUtama: 'desc' }, { urutan: 'asc' }, { id: 'asc' }],
+      },
     },
   });
   if (!l || !l.aktif) return null; // lapangan nonaktif = tidak ada halaman publik (FR-PUB-03)
@@ -72,6 +78,7 @@ export async function getHalamanLapangan(
       deskripsi: l.deskripsi ?? `Lapangan ${l.jenisOlahraga.nama} di ${alamat}.`,
       alamat, koordinat, latitude: l.latitude === null ? null : Number(l.latitude), longitude: l.longitude === null ? null : Number(l.longitude),
       fasilitas: daftarFasilitas,
+      foto: l.foto.map((f) => urlFoto(f.berkas)).filter((u): u is string => u !== null),
       jamOperasional: l.jamOperasional, tarif: l.tarif, slotAktif: [],
     },
     slot: slotInfo,
