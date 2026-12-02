@@ -51,6 +51,12 @@ export async function getDetailPesanan(kode: string, penggunaId: number, now = n
       pembayaran: { select: { berkasBukti: true, diunggahPada: true } },
       riwayat: { orderBy: { waktu: 'asc' }, select: { statusBaru: true, diubahOleh: true, waktu: true, catatan: true } },
       pengajuanPembatalan: { select: { alasan: true, status: true, catatanAdmin: true } },
+      jadwalUlang: {
+        select: {
+          tanggalLama: true, jamMulaiLama: true, jamSelesaiLama: true,
+          tanggalBaru: true, jamMulaiBaru: true, jamSelesaiBaru: true, alasan: true, dibuatPada: true,
+        },
+      },
     },
   });
   if (!p) return null;
@@ -69,6 +75,18 @@ export async function getDetailPesanan(kode: string, penggunaId: number, now = n
       catatan: 'Batas bayar terlewati tanpa bukti; slot dilepas.',
     });
   }
+  // Jadwal ulang tidak mengubah status, jadi tidak punya baris riwayat_status sendiri
+  // (constraint DB menolak transisi status yang sama). Entri linimasa disintesis di sini.
+  if (p.jadwalUlang) {
+    const j = p.jadwalUlang;
+    const jam = (m: number, s: number) =>
+      `${String(m).padStart(2, '0')}.00–${String(s).padStart(2, '0')}.00`;
+    riwayat.push({
+      waktu: j.dibuatPada, statusBaru: 'terkonfirmasi', oleh: 'Penyewa',
+      catatan: `Jadwal diubah: ${tanggalDari(j.tanggalLama)} ${jam(j.jamMulaiLama, j.jamSelesaiLama)} → ${tanggalDari(j.tanggalBaru)} ${jam(j.jamMulaiBaru, j.jamSelesaiBaru)}. Alasan: ${j.alasan}`,
+    });
+    riwayat.sort((a, b) => a.waktu.getTime() - b.waktu.getTime());
+  }
 
   return {
     kode: p.kodePesanan, lapanganId: p.lapanganId, lapanganNama: p.lapangan.nama,
@@ -80,6 +98,13 @@ export async function getDetailPesanan(kode: string, penggunaId: number, now = n
     pengajuanBatal: p.pengajuanPembatalan && {
       alasan: p.pengajuanPembatalan.alasan, keadaan: KEPUTUSAN[p.pengajuanPembatalan.status],
       catatanAdmin: p.pengajuanPembatalan.catatanAdmin,
+    },
+    jadwalUlang: p.jadwalUlang && {
+      tanggalLama: p.jadwalUlang.tanggalLama.toISOString().slice(0, 10),
+      jamMulaiLama: p.jadwalUlang.jamMulaiLama, jamSelesaiLama: p.jadwalUlang.jamSelesaiLama,
+      tanggalBaru: p.jadwalUlang.tanggalBaru.toISOString().slice(0, 10),
+      jamMulaiBaru: p.jadwalUlang.jamMulaiBaru, jamSelesaiBaru: p.jadwalUlang.jamSelesaiBaru,
+      alasan: p.jadwalUlang.alasan, dibuatPada: p.jadwalUlang.dibuatPada,
     },
   };
 }

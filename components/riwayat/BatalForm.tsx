@@ -8,14 +8,14 @@ import { formatRupiah } from '@/lib/format';
 const BANK = ['BCA', 'Mandiri', 'BNI', 'BRI', 'Permata'] as const;
 
 const PESAN_GAGAL: Record<string, string> = {
-  LEWAT_BATAS: 'Batas pembatalan sudah terlewati. Pesanan ini berlaku seperti biasa.',
-  SUDAH_DIAJUKAN: 'Pesanan ini sudah pernah punya pengajuan pembatalan. Satu pesanan hanya boleh satu pengajuan.',
+  LEWAT_BATAS: 'Refund hanya bisa diajukan paling lambat H-7 sebelum tanggal main. Bila sudah lewat, gunakan reschedule paling lambat H-1.',
+  SUDAH_DIAJUKAN: 'Pesanan ini sudah pernah punya pengajuan refund. Satu pesanan hanya boleh satu pengajuan.',
   STATUS_BERUBAH: 'Status pesanan sudah berubah, jadi pengajuan tidak bisa dikirim. Buka detail pesanan untuk melihat status terbaru.',
   TIDAK_DITEMUKAN: 'Pesanan tidak ditemukan atau bukan milik akunmu.',
   DIBATASI: 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
 };
 
-/** Form pengajuan pembatalan (FR-CAN-02): server memeriksa status, batas pembatalan, dan kepemilikan ulang. */
+/** Form pengajuan refund (FR-CAN-02): server memeriksa status, batas H-7, dan kepemilikan ulang. */
 export function BatalForm({ kode, lapanganNama, jadwalLabel, total, nama, kontak }: {
   kode: string; lapanganNama: string; jadwalLabel: string; total: number; nama: string; kontak: string;
 }) {
@@ -59,7 +59,7 @@ export function BatalForm({ kode, lapanganNama, jadwalLabel, total, nama, kontak
     return (
       <div className="flex flex-col gap-5">
         <Banner nada="teal" ikon="check" role="status">
-          Pengajuan pembatalan untuk <strong>{kode}</strong> terkirim. Status pesanan menjadi <strong>Pengajuan pembatalan</strong>.
+          Pengajuan refund untuk <strong>{kode}</strong> terkirim. Status pesanan menjadi <strong>Pengajuan refund</strong>.
         </Banner>
         <Link href={`/riwayat/${encodeURIComponent(kode)}`}
           className="btn flex h-14 items-center justify-center rounded-full bg-brand px-7 text-base font-bold text-white no-underline">
@@ -85,11 +85,11 @@ export function BatalForm({ kode, lapanganNama, jadwalLabel, total, nama, kontak
         <div><span className="text-sm font-bold">Nomor kontak</span><p className="mt-1 text-[15px] text-muted">{kontak}</p></div>
       </div>
 
-      <Field id="alasan" label="Alasan pembatalan" galat={galat.alasan}>
+      <Field id="alasan" label="Alasan refund" galat={galat.alasan}>
         <textarea id="alasan" rows={3} value={alasan} onChange={(e) => { setAlasan(e.target.value); setGalat({}); }}
           aria-invalid={galat.alasan ? true : undefined} aria-describedby={galat.alasan ? 'alasan-galat' : undefined}
           className={`w-full rounded-[18px] border-[1.5px] px-[18px] py-3.5 text-base font-medium focus:border-brand focus:shadow-[0_0_0_4px_rgba(34,192,107,.2)] focus:outline-none ${galat.alasan ? 'border-[#B42328] bg-[#FFFAFA]' : 'border-line bg-white'}`}
-          placeholder="Contoh: turnamen dibatalkan karena cuaca" />
+          placeholder="Contoh: turnamen panitia dibatalkan karena cuaca" />
       </Field>
 
       <fieldset className="flex flex-col gap-4 rounded-[22px] border-[1.5px] border-line p-5">
@@ -108,10 +108,10 @@ export function BatalForm({ kode, lapanganNama, jadwalLabel, total, nama, kontak
           <TeksInput id="atasNama" value={atasNama} onChange={(v) => { setAtasNama(v); setGalat({}); }}
             autoComplete="name" placeholder="Nama pemilik rekening" galat={galat.atasNama} />
         </Field>
-        <p className="text-[13px] text-muted">Kebijakan refund belum baku: nominal diputuskan dan dicatat admin.</p>
+        <p className="text-[13px] text-muted">Pengajuan refund diperiksa admin. Nominal dan waktu pengembalian dana dicatat pada keputusan.</p>
       </fieldset>
 
-      <TombolUtama disabled={kirim}>{kirim ? 'Mengirim…' : 'Kirim pengajuan pembatalan'}</TombolUtama>
+      <TombolUtama disabled={kirim}>{kirim ? 'Mengirim…' : 'Kirim pengajuan refund'}</TombolUtama>
     </form>
   );
 }

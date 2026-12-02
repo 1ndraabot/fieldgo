@@ -24,7 +24,10 @@ export type BarisJamOperasional = { hari: number; buka: boolean; jamBuka: number
 export type LapanganDetail = {
   id: number; nama: string; olahraga: string; ilustrasi: Ilustrasi; rating: string;
   deskripsi: string; alamat: string; koordinat: string; kapasitas: string;
+  latitude: number | null; longitude: number | null;
   fasilitas: string[];
+  /** URL foto asli yang diunggah admin (urut); kosong → tampilan memakai ilustrasi. */
+  foto: string[];
   jamOperasional: BarisJamOperasional[];
   tarif: AturanTarif[];
   slotAktif: { tanggal: string; jam: number; status: StatusPesanan; batasBayarPada: Date | null }[];
@@ -32,13 +35,14 @@ export type LapanganDetail = {
 
 const JAM_BUKA_STANDAR: BarisJamOperasional[] = [1, 2, 3, 4, 5, 6, 7].map((hari) => ({ hari, buka: true, jamBuka: 6, jamTutup: 24 }));
 
-type DasarLapangan = Omit<LapanganDetail, 'slotAktif' | 'ilustrasi'> & { ilustrasi?: Ilustrasi };
+type DasarLapangan = Omit<LapanganDetail, 'slotAktif' | 'ilustrasi' | 'foto'> & { ilustrasi?: Ilustrasi };
 
 const DASAR: DasarLapangan[] = [
   {
     id: 1, nama: 'Futsal Arena A', olahraga: 'Futsal', rating: '4.9',
     deskripsi: 'Lapangan futsal indoor dengan lantai vinyl premium, pencahayaan LED merata, dan tribun kecil untuk pendukung. Cocok untuk pertandingan rutin maupun turnamen komunitas.',
     alamat: 'Jl. Sudirman No. 24, Jakarta', koordinat: '−6,90344 · 107,64980',
+    latitude: -6.90344, longitude: 107.64980,
     kapasitas: '10 pemain (5 lawan 5)',
     fasilitas: ['Indoor ber-AC', 'Lantai vinyl', 'Ball palu & vest', 'Ruang ganti + shower', 'Parkir mobil & motor', 'Kantin & dispenser'],
     jamOperasional: JAM_BUKA_STANDAR,
@@ -52,6 +56,7 @@ const DASAR: DasarLapangan[] = [
     id: 2, nama: 'Badminton Court 1', olahraga: 'Badminton', rating: '4.8',
     deskripsi: 'Dua lapangan badminton indoor dengan lantai BWF standard, jaring bersegel, dan penerangan tanpa silau. Sewa per lapangan, maksimal 4 pemain.',
     alamat: 'Jl. Sudirman No. 24, Jakarta', koordinat: '−6,90351 · 107,64992',
+    latitude: -6.90351, longitude: 107.64992,
     kapasitas: '4 pemain per lapangan',
     fasilitas: ['Indoor ber-AC', 'Lantai matras BWF', 'Sewa raket & shuttle', 'Ruang ganti', 'Parkir'],
     jamOperasional: JAM_BUKA_STANDAR,
@@ -64,6 +69,7 @@ const DASAR: DasarLapangan[] = [
     id: 3, nama: 'Basket Outdoor', olahraga: 'Basket', rating: '4.7',
     deskripsi: 'Full court basket outdoor dengan lantai beton berlapis akrilik, dua ring, dan lampu sorot untuk main malam.',
     alamat: 'Jl. Merdeka No. 8, Jakarta', koordinat: '−6,90410 · 107,65030',
+    latitude: -6.9041, longitude: 107.6503,
     kapasitas: '10 pemain (5 lawan 5)',
     fasilitas: ['Full court', 'Ring Fleksi', 'Lampu sorot', 'Papan skor manual', 'Parkir'],
     jamOperasional: JAM_BUKA_STANDAR,
@@ -76,6 +82,7 @@ const DASAR: DasarLapangan[] = [
     id: 4, nama: 'Tenis Lapangan 1', olahraga: 'Tenis', rating: '4.8',
     deskripsi: 'Hard court outdoor standar ITF dengan net baru dan fasilitas tepi lapangan. Dipakai untuk latihan maupun pertandingan persahabatan.',
     alamat: 'Jl. Merdeka No. 8, Jakarta', koordinat: '−6,90432 · 107,65055',
+    latitude: -6.90432, longitude: 107.65055,
     kapasitas: '4 pemain (ganda)',
     fasilitas: ['Hard court', 'Sewa raket & bola', 'Hakim kursi', 'Ruang ganti', 'Parkir'],
     jamOperasional: JAM_BUKA_STANDAR,
@@ -88,6 +95,7 @@ const DASAR: DasarLapangan[] = [
     id: 5, nama: 'Mini Soccer', olahraga: 'Mini Soccer', rating: '4.9',
     deskripsi: 'Lapangan mini soccer outdoor berumput sintetis dengan pagar keliling dan lampu malam. Favorit untuk sparring komunitas di akhir pekan.',
     alamat: 'Jl. Melati No. 15, Jakarta', koordinat: '−6,90290 · 107,65120',
+    latitude: -6.9029, longitude: 107.6512,
     kapasitas: '12 pemain (6 lawan 6)',
     fasilitas: ['Rumput sintetis', 'Lampu malam', 'Bola & vest', 'Ruang ganti', 'Kantin', 'Parkir luas'],
     jamOperasional: JAM_BUKA_STANDAR,
@@ -100,6 +108,7 @@ const DASAR: DasarLapangan[] = [
     id: 6, nama: 'Badminton Court 2', olahraga: 'Badminton', rating: '4.6',
     deskripsi: 'Lapangan badminton indoor kedua dengan matras vinil. Pilihan alternatif saat Court 1 penuh.',
     alamat: 'Jl. Melati No. 15, Jakarta', koordinat: '−6,90281 · 107,65131',
+    latitude: -6.90281, longitude: 107.65131,
     kapasitas: '4 pemain per lapangan',
     fasilitas: ['Indoor', 'Matras vinil', 'Sewa raket', 'Parkir'],
     jamOperasional: JAM_BUKA_STANDAR,
@@ -128,7 +137,7 @@ const slotAktifUntuk = (id: number, now: Date) => {
 export function getLapanganDetail(id: number, now = new Date()): LapanganDetail | null {
   const d = DASAR.find((x) => x.id === id);
   if (!d) return null;
-  return { ...d, ilustrasi: d.ilustrasi ?? ilustrasiUntuk(d.olahraga), slotAktif: slotAktifUntuk(id, now) };
+  return { ...d, ilustrasi: d.ilustrasi ?? ilustrasiUntuk(d.olahraga), foto: [], slotAktif: slotAktifUntuk(id, now) };
 }
 
 // ─── Riwayat penyewa (dummy sesi: Rani Putri) ───────────────────────────────
@@ -184,6 +193,7 @@ export function getDetailPesanan(kode: string, now = new Date()): DetailPesanan 
     pengajuanBatal: b.status === 'pengajuan_pembatalan'
       ? { alasan: 'Turnamen panitia dibatalkan karena cuaca.', keadaan: 'menunggu', catatanAdmin: null }
       : null,
+    jadwalUlang: null,
   };
 }
 
@@ -247,22 +257,6 @@ export function getAdminPesanan(now = new Date()): BarisAdminPesanan[] {
   return getRiwayat(now).map((b) => ({ ...b, penyewa: penyewa[b.kode] ?? '—' }));
 }
 
-export type BarisRekap = { lapangan: string; olahraga: string; pesanan: number; jam: number; pendapatan: number };
-
-export function getAdminRekap(): { periodeLabel: string; baris: BarisRekap[] } {
-  return {
-    periodeLabel: 'November 2026', // dummy: label periode tetap untuk tampilan
-    baris: [
-      { lapangan: 'Futsal Arena A', olahraga: 'Futsal', pesanan: 38, jam: 64, pendapatan: 5_980_000 },
-      { lapangan: 'Badminton Court 1', olahraga: 'Badminton', pesanan: 45, jam: 47, pendapatan: 2_820_000 },
-      { lapangan: 'Badminton Court 2', olahraga: 'Badminton', pesanan: 21, jam: 21, pendapatan: 1_260_000 },
-      { lapangan: 'Basket Outdoor', olahraga: 'Basket', pesanan: 12, jam: 14, pendapatan: 1_050_000 },
-      { lapangan: 'Tenis Lapangan 1', olahraga: 'Tenis', pesanan: 17, jam: 19, pendapatan: 1_615_000 },
-      { lapangan: 'Mini Soccer', olahraga: 'Mini Soccer', pesanan: 9, jam: 18, pendapatan: 4_500_000 },
-    ],
-  };
-}
-
 export type BarisPengguna = { id: number; nama: string; email: string; kontak: string; aktif: boolean; terverifikasi: boolean; jumlahPesanan: number; gabung: string };
 
 export function getAdminPengguna(): BarisPengguna[] {
@@ -275,8 +269,8 @@ export function getAdminPengguna(): BarisPengguna[] {
   ];
 }
 
-export type PengaturanData = { bank: string; nomorRekening: string; atasNama: string; batasBayarJam: number; batasPembatalanHari: number };
+export type PengaturanData = { bank: string; nomorRekening: string; atasNama: string; batasBayarJam: number };
 
 export function getAdminPengaturan(): PengaturanData {
-  return { bank: 'Bank BCA', nomorRekening: '1234 567 890', atasNama: 'FieldGo Sport', batasBayarJam: 1, batasPembatalanHari: 1 };
+  return { bank: 'Bank BCA', nomorRekening: '1234 567 890', atasNama: 'FieldGo Sport', batasBayarJam: 1 };
 }

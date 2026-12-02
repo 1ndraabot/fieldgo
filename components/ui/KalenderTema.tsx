@@ -70,8 +70,8 @@ export function PanelKalender({ nilai, ubah, min, maks }: Props) {
  * Tombol pemicu + popover kalender. `isi` = konten tombol (bebas, styling lewat `className`).
  * Tutup otomatis saat memilih tanggal, klik di luar, atau menekan Escape.
  */
-export function PemilihKalender({ nilai, ubah, min, maks, isi, className = '', sisi = 'kiri' }: Props & {
-  isi: ReactNode; className?: string; sisi?: 'kiri' | 'kanan';
+export function PemilihKalender({ nilai, ubah, min, maks, isi, className = '', sisi = 'kiri', ariaLabel }: Props & {
+  isi: ReactNode; className?: string; sisi?: 'kiri' | 'kanan'; ariaLabel?: string;
 }) {
   const [buka, setBuka] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -88,7 +88,7 @@ export function PemilihKalender({ nilai, ubah, min, maks, isi, className = '', s
   }, [buka]);
   return (
     <div ref={ref} className="relative">
-      <button type="button" className={className} aria-haspopup="dialog" aria-expanded={buka} onClick={() => setBuka((b) => !b)}>
+      <button type="button" className={className} aria-haspopup="dialog" aria-expanded={buka} aria-label={ariaLabel} onClick={() => setBuka((b) => !b)}>
         {isi}
       </button>
       {buka && (

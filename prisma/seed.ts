@@ -5,12 +5,12 @@ import { tambahHari, wibSekarang } from '../lib/format.ts';
 
 const db = new PrismaClient();
 const LAPANGAN = [
-  { nama: 'Futsal Arena A', olahraga: 'Futsal', harga: 90000, deskripsi: 'Indoor · lantai vinyl' },
-  { nama: 'Badminton Court 1', olahraga: 'Badminton', harga: 60000, deskripsi: 'Indoor · 4 pemain' },
-  { nama: 'Basket Outdoor', olahraga: 'Basket', harga: 75000, deskripsi: 'Outdoor · full court' },
-  { nama: 'Tenis Lapangan 1', olahraga: 'Tenis', harga: 85000, deskripsi: 'Outdoor · hard court' },
-  { nama: 'Mini Soccer', olahraga: 'Mini soccer', harga: 250000, deskripsi: 'Outdoor · rumput sintetis' },
-  { nama: 'Badminton Court 2', olahraga: 'Badminton', harga: 60000, deskripsi: 'Indoor · 4 pemain' },
+  { nama: 'Futsal Arena A', olahraga: 'Futsal', harga: 90000, deskripsi: 'Indoor · lantai vinyl', lat: -6.90344, lng: 107.6498 },
+  { nama: 'Badminton Court 1', olahraga: 'Badminton', harga: 60000, deskripsi: 'Indoor · 4 pemain', lat: -6.90351, lng: 107.64992 },
+  { nama: 'Basket Outdoor', olahraga: 'Basket', harga: 75000, deskripsi: 'Outdoor · full court', lat: -6.9041, lng: 107.6503 },
+  { nama: 'Tenis Lapangan 1', olahraga: 'Tenis', harga: 85000, deskripsi: 'Outdoor · hard court', lat: -6.90432, lng: 107.65055 },
+  { nama: 'Mini Soccer', olahraga: 'Mini soccer', harga: 250000, deskripsi: 'Outdoor · rumput sintetis', lat: -6.9029, lng: 107.6512 },
+  { nama: 'Badminton Court 2', olahraga: 'Badminton', harga: 60000, deskripsi: 'Indoor · 4 pemain', lat: -6.90281, lng: 107.65131 },
 ];
 
 async function seedLapangan() {
@@ -20,6 +20,7 @@ async function seedLapangan() {
     await db.lapangan.create({
       data: {
         nama: l.nama, deskripsi: l.deskripsi, alamat: 'Jl. Sudirman No. 24', jenisOlahragaId: jenis.id,
+        latitude: l.lat, longitude: l.lng,
         jamOperasional: { create: [1, 2, 3, 4, 5, 6, 7].map((hari) => ({ hari, jamBuka: 6, jamTutup: 24 })) },
         tarif: { create: [
           { tipeHari: 'weekday', jamMulai: 6, jamSelesai: 24, hargaPerJam: l.harga },
@@ -42,16 +43,17 @@ const AKUN = [
 async function seedAkun() {
   const sekarang = new Date();
   for (const a of AKUN) {
-    await db.pengguna.upsert({
-      where: { email: a.email },
-      update: {},
-      create: {
-        nama: a.nama, email: a.email, nomorKontak: '081200000000', peran: a.peran,
-        kataSandi: await hashPassword(a.sandi),
-        emailTerverifikasiPada: a.verifikasi ? sekarang : null,
-        dinonaktifkanPada: a.nonaktif ? sekarang : null,
-      },
-    });
+    const data = {
+      nama: a.nama, nomorKontak: '081200000000', peran: a.peran,
+      kataSandi: await hashPassword(a.sandi),
+      emailTerverifikasiPada: a.verifikasi ? sekarang : null,
+      dinonaktifkanPada: a.nonaktif ? sekarang : null,
+    };
+    // find-then-update/create (bukan upsert): DB memakai indeks unik lower(email),
+    // sehingga upsert Prisma pada kolom email tidak dapat dipakai.
+    const ada = await db.pengguna.findFirst({ where: { email: { equals: a.email, mode: 'insensitive' } }, select: { id: true } });
+    if (ada) await db.pengguna.update({ where: { id: ada.id }, data });
+    else await db.pengguna.create({ data: { ...data, email: a.email } });
   }
   console.log(`Seed akun dummy: ${AKUN.length} akun.`);
 }

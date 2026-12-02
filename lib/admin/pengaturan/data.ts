@@ -7,7 +7,6 @@ export type { Rekening } from './rules.ts';
 export type Pengaturan = {
   rekening: Rekening | null;
   batasBayarJam: number;
-  batasPembatalanHari: number;
   gatewayAktif: boolean;
   metodeAktif: string[];
 };
@@ -15,7 +14,6 @@ export type Pengaturan = {
 export const DEFAULT_PENGATURAN: Pengaturan = {
   rekening: null,
   batasBayarJam: 1,
-  batasPembatalanHari: 1,
   gatewayAktif: true,
   metodeAktif: [],
 };
@@ -51,14 +49,13 @@ export async function bacaPengaturan(): Promise<Pengaturan> {
   if (DEMO) return { ...DEFAULT_PENGATURAN, rekening: DEMO_REKENING };
 
   const rows = await db.pengaturan.findMany({
-    where: { kunci: { in: ['rekening_tujuan', 'batas_bayar_jam', 'batas_pembatalan_hari', 'gateway_aktif', 'metode_aktif'] } },
+    where: { kunci: { in: ['rekening_tujuan', 'batas_bayar_jam', 'gateway_aktif', 'metode_aktif'] } },
   });
   const peta = new Map(rows.map((r) => [r.kunci, r.nilai]));
 
   return {
     rekening: rekeningDari(peta.get('rekening_tujuan')),
     batasBayarJam: angka(peta.get('batas_bayar_jam'), 1, 72, DEFAULT_PENGATURAN.batasBayarJam),
-    batasPembatalanHari: angka(peta.get('batas_pembatalan_hari'), 1, 7, DEFAULT_PENGATURAN.batasPembatalanHari),
     gatewayAktif: peta.get('gateway_aktif') !== false,
     metodeAktif: metodeDari(peta.get('metode_aktif')),
   };

@@ -6,6 +6,7 @@ import { CourtSurface, PALET } from '@/components/Court';
 import { Footer } from '@/components/Footer';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/icons';
+import { PetaLokasi } from '@/components/peta/PetaDinamis';
 import { ChipSlotKosong, KalenderSlot, PenyediaSlotTanggal } from './KalenderSlot';
 import { SITE } from '@/lib/site';
 
@@ -45,18 +46,41 @@ export function LapanganView({ data, slot, tanggal, hariIni, pengguna }: {
           </div>
         </section>
 
-        {/* Galeri (ilustrasi pengganti foto sampai unggah foto aktif) */}
-        <section aria-label="Galeri lapangan" className={`grid ${pad} gap-4 pb-16 max-[980px]:grid-cols-1 md:grid-cols-3`} style={{ gridTemplateColumns: undefined }}>
-          <div className="md:col-span-2">
-            <CourtSurface jenis={data.ilustrasi} base={p.base} line={p.line} terang={p.terang} label={`Ilustrasi lapangan ${data.olahraga}`}
-              className="aspect-[16/9] overflow-hidden rounded-[36px]" />
+        {/* Galeri: foto asli 16:9 bila sudah diunggah admin, selain itu ilustrasi */}
+        <section aria-label="Galeri lapangan" className={`${pad} pb-16`}>
+          <div className="grid gap-4 max-[980px]:grid-cols-1 md:grid-cols-3">
+            <div className="md:col-span-2">
+              {data.foto.length > 0 ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={data.foto[0]} alt={`Foto lapangan ${data.nama}`}
+                  className="aspect-video w-full overflow-hidden rounded-[36px] object-cover" />
+              ) : (
+                <CourtSurface jenis={data.ilustrasi} base={p.base} line={p.line} terang={p.terang} label={`Ilustrasi lapangan ${data.olahraga}`}
+                  className="aspect-[16/9] overflow-hidden rounded-[36px]" />
+              )}
+            </div>
+            <div className="flex flex-col gap-4">
+              {data.foto.slice(1, 3).map((url, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={url} src={url} alt={`Foto sudut ${i + 2} lapangan ${data.nama}`}
+                  className="min-h-[120px] w-full flex-1 overflow-hidden rounded-[28px] object-cover" />
+              ))}
+              {PALET.slice(0, 2 - Math.min(data.foto.slice(1, 3).length, 2)).map((q, i) => (
+                <CourtSurface key={q.base} jenis={data.ilustrasi} base={q.base} line={q.line} terang={q.terang}
+                  label={`Sudut ${data.foto.slice(1, 3).length + i + 1} lapangan ${data.olahraga}`} className="min-h-[120px] flex-1 overflow-hidden rounded-[28px]" />
+              ))}
+            </div>
           </div>
-          <div className="flex flex-col gap-4">
-            {PALET.slice(0, 2).map((q, i) => (
-              <CourtSurface key={q.base} jenis={data.ilustrasi} base={q.base} line={q.line} terang={q.terang}
-                label={`Sudut ${i + 1} lapangan ${data.olahraga}`} className="min-h-[120px] flex-1 overflow-hidden rounded-[28px]" />
-            ))}
-          </div>
+          {/* Foto ke-4 sampai ke-6 (maksimal 6 per lapangan) */}
+          {data.foto.length > 3 && (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {data.foto.slice(3, 6).map((url, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={url} src={url} alt={`Foto ${i + 4} lapangan ${data.nama}`} loading="lazy"
+                  className="aspect-video w-full overflow-hidden rounded-[28px] object-cover" />
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Deskripsi, fasilitas, lokasi */}
@@ -78,7 +102,10 @@ export function LapanganView({ data, slot, tanggal, hariIni, pengguna }: {
               <div className="flex items-center gap-2.5 font-display text-lg font-bold"><Icon name="pin" size={20} stroke="#0E8A4A" width={2.4} />Lokasi</div>
               <p className="mt-3 text-[15px] leading-relaxed">{data.alamat}</p>
               <p className="mt-1 text-sm text-muted">Koordinat: {data.koordinat}</p>
-              <a href={`https://maps.google.com/?q=${encodeURIComponent(data.alamat)}`} target="_blank" rel="noreferrer"
+              <div className="mt-4">
+                <PetaLokasi latitude={data.latitude} longitude={data.longitude} nama={data.nama} />
+              </div>
+              <a href={`https://maps.google.com/?q=${encodeURIComponent(data.latitude !== null && data.longitude !== null ? `${data.latitude},${data.longitude}` : data.alamat)}`} target="_blank" rel="noreferrer"
                 className="btn mt-4 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-bold text-white no-underline">
                 Buka peta <Icon name="arrow" size={15} stroke="#C6F432" width={2.4} />
               </a>

@@ -1,5 +1,6 @@
 import { DEMO, demoBeranda } from './demo.ts';
 import { db } from './db.ts';
+import { urlFoto } from './foto.ts';
 import { tambahHari, wibSekarang } from './format.ts';
 import { parseBerandaParams } from './params.ts';
 import { computeSlotStatuses, type SlotInfo } from './slots.ts';
@@ -45,7 +46,11 @@ export async function getBerandaData(
   const [lapangan, blokir, slot, jamTerpesan] = await Promise.all([
     db.lapangan.findMany({
       where: { aktif: true }, orderBy: { id: 'asc' },
-      include: { jenisOlahraga: true, tarif: true, jamOperasional: true, foto: { where: { fotoUtama: true }, take: 1 } },
+      include: {
+        jenisOlahraga: true, tarif: true, jamOperasional: true,
+        // Utamakan foto utama; fallback ke foto pertama bila penanda utama tidak ada.
+        foto: { orderBy: [{ fotoUtama: 'desc' }, { urutan: 'asc' }, { id: 'asc' }], take: 1 },
+      },
     }),
     db.blokirJadwal.findMany({ where: { tanggalMulai: { lte: tgl(tanggalLain[1]) }, tanggalSelesai: { gte: tgl(tanggalLain[0]) } } }),
     db.slotPesanan.findMany({
@@ -73,12 +78,10 @@ export async function getBerandaData(
 
   const kartu = lapangan.map((l, urutan) => {
     const harga = l.tarif.map((t) => t.hargaPerJam);
-    const fotoKey = l.foto[0]?.berkas;
-    const base = process.env.STORAGE_PUBLIC_BASE_URL;
     return {
       id: l.id, nama: l.nama, deskripsi: l.deskripsi, olahraga: l.jenisOlahraga.nama, ilustrasi: ilustrasiUntuk(l.jenisOlahraga.nama), urutan,
       hargaMulai: harga.length ? Math.min(...harga) : null,
-      fotoUrl: fotoKey && base ? `${base}/${fotoKey}` : null,
+      fotoUrl: urlFoto(l.foto[0]?.berkas),
     } satisfies KartuLapangan;
   }).filter((k) => !olahraga || k.olahraga === olahraga);
 

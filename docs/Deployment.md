@@ -36,6 +36,7 @@ npm install
 npx prisma generate
 npx prisma migrate dev --name init
 npm run db:seed   # 6 lapangan + 4 akun dummy
+npm run db:seed-demo   # (opsional) atur ulang akun demo penyewa@contoh.id
 
 # 5. Jalankan pengembangan
 npm run dev       # http://localhost:3000
@@ -50,6 +51,8 @@ Akun dummy dari seed (hanya pengembangan):
 | nonaktif@contoh.id | Penyewa123! | dinonaktifkan |
 | admin@contoh.id | Admin123! | admin |
 
+`npm run db:seed-demo` idempoten: memperbaiki akun demo `penyewa@contoh.id` (terverifikasi, aktif, sandi sesuai tabel) tanpa menyentuh data lain.
+
 ---
 
 ## 3. Variabel Lingkungan (`env`)
@@ -63,6 +66,7 @@ Akun dummy dari seed (hanya pengembangan):
 | `SUPABASE_URL` | Tidak | `https://…supabase.co` | Server-side saja; bukti privat |
 | `SUPABASE_SERVICE_ROLE_KEY` | Tidak | — | Server-side saja; **jangan** awali `NEXT_PUBLIC_` |
 | `BUKTI_BUCKET` | Tidak | `bukti-pembayaran` | Buat bucket privat di dashboard Supabase |
+| `FOTO_BUCKET` | Tidak | `foto-lapangan` | Bucket **publik** untuk foto lapangan; buat di dashboard Supabase |
 
 Aturan: secret **tidak** masuk repositori. `.env.example` disediakan tanpa nilai asli.
 
@@ -99,12 +103,13 @@ Worker memproses: pengiriman Web Push, kedaluwarsa pesanan, selesai, pembersihan
 
 | Jenis | Bucket | Akses |
 |---|---|---|
-| Foto lapangan | Publik | Dapat dilihat siapa pun; diunggah hanya admin |
-| Bukti pembayaran | **Privat** | Hanya pemilik pesanan dan admin |
+| Foto lapangan | **Publik** (`FOTO_BUCKET`, default `foto-lapangan`) | Dapat dilihat siapa pun; diunggah hanya admin |
+| Bukti pembayaran | **Privat** (`BUKTI_BUCKET`, default `bukti-pembayaran`) | Hanya pemilik pesanan dan admin |
 
 - Unggah lewat backend: server memeriksa tipe/ukuran berkas sebelum menyimpan dengan nama acak.
 - Basis data hanya menyimpan kunci objek + metadata.
 - Bukti ditampilkan via URL bertanda tangan berumur pendek (disarankan 5 menit) setelah pengecekan hak akses.
+- Foto lapangan (16:9, 1600×900) disajikan dari URL publik `STORAGE_PUBLIC_BASE_URL/<kunci>`; produksi tanpa `STORAGE_PUBLIC_BASE_URL` menolak unggah (503 `STORAGE_BELUM_DIKONFIGURASI`). Pengembangan tanpa Supabase menyimpan ke `.data/` dan disajikan lewat `/api/foto/...`.
 
 ---
 
@@ -145,7 +150,7 @@ Setiap PR harus lulus lint, tes, dan build sebelum merge (PRD 17.8).
 - [ ] `DATABASE_URL` dan `DIRECT_URL` terhubung ke basis data produksi.
 - [ ] Migrasi + seed berhasil dijalankan.
 - [ ] `npm run build` lulus tanpa galat.
-- [ ] Bucket `bukti-pembayaran` (privat) dibuat di penyedia storage.
+- [ ] Bucket `bukti-pembayaran` (privat) dan `foto-lapangan` (publik) dibuat di penyedia storage.
 - [ ] `STORAGE_PUBLIC_BASE_URL` diisi untuk foto lapangan publik.
 - [ ] HTTPS diaktifkan (produksi).
 - [ ] Sentry/logging terpasang.
