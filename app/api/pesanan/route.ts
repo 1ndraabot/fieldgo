@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { BookingError, ERROR_STATUS } from "@/lib/booking-errors";
 import type { CreateOrderResponse } from "@/lib/booking-types";
 import { createBooking } from "@/lib/server/bookings";
@@ -7,24 +7,73 @@ import { getSessionUser } from "@/lib/server/session";
 export const dynamic = "force-dynamic";
 
 const reply = (body: CreateOrderResponse, status: number) =>
-  NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const fail = (e: BookingError) => reply({ ok: false, code: e.code, message: e.message }, ERROR_STATUS[e.code]);
+  NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store" },
+  });
 
-/** POST /api/pesanan — buat pesanan. Body: { lapangan, tanggal, jam: number[] }. Field lain diabaikan. */
+const fail = (error: BookingError) =>
+  reply(
+    {
+      ok: false,
+      code: error.code,
+      message: error.message,
+    },
+    ERROR_STATUS[error.code],
+  );
+
 export async function POST(req: NextRequest) {
-  // perlindungan CSRF dasar: hanya same-origin, hanya JSON
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host")) return fail(new BookingError("INVALID_INPUT"));
-  if (!req.headers.get("content-type")?.includes("application/json")) return fail(new BookingError("INVALID_INPUT"));
+  const host = req.headers.get("host");
 
-  let body: unknown = null;
-  try { body = await req.json(); } catch { /* body tidak valid → ditolak oleh parseInput */ }
+  if (origin) {
+    try {
+      if (!host || new URL(origin).host !== host) {
+        return fail(new BookingError("INVALID_INPUT"));
+      }
+    } catch {
+      return fail(new BookingError("INVALID_INPUT"));
+    }
+  }
+
+  if (
+    !req.headers
+      .get("content-type")
+      ?.toLowerCase()
+      .includes("application/json")
+  ) {
+    return fail(new BookingError("INVALID_INPUT"));
+  }
+
+  let body: unknown;
 
   try {
-    const user = getSessionUser(); // identitas dari sesi server
-    const o = createBooking(body, user?.id ?? null);
-    return reply({ ok: true, kode: o.kode, redirect: `/pesanan/${o.kode}/bayar` }, 201);
-  } catch (e) {
-    return fail(e instanceof BookingError ? e : new BookingError("INTERNAL"));
+    body = await req.json();
+  } catch {
+    return fail(new BookingError("INVALID_INPUT"));
+  }
+
+  try {
+    const user = await getSessionUser();
+
+    const order = await createBooking(
+      body,
+      user?.id ?? null,
+    );
+
+    return reply(
+      {
+        ok: true,
+        kode: order.kode,
+        redirect: `/pesanan/${order.kode}/bayar`,
+      },
+      201,
+    );
+  } catch (error) {
+    return fail(
+      error instanceof BookingError
+        ? error
+        : new BookingError("INTERNAL"),
+    );
   }
 }

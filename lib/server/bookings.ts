@@ -1,97 +1,394 @@
+
 import { randomInt } from "node:crypto";
+import { pool } from "./postgres";
+
 import { computeSlots } from "../availability";
 import { BookingError } from "../booking-errors";
 import { addDays } from "../datetime";
 import { paymentDeadlineMs } from "../payment-deadline";
 import { buildBreakdown, isContiguous } from "../selection";
-import { getDb, inTransaction, type Db } from "./db";
-import { expireOverdue, getSetting, loadCourtDetail, loadDayAvailability } from "./repo";
 
-export type CreateOrderInput = unknown; // payload dari klien: HANYA lapangan, tanggal, jam yang dipakai
+import {
+  expireOverdue,
+  getSetting,
+  getCourtDatabaseId,
+  loadCourtDetail,
+  loadDayAvailability,
+} from "./repo";
+
+export type CreateOrderInput = unknown;
+
 export type CreatedOrder = {
-  id: number; kode: string; lapanganId: string; tanggal: string; jam: number[];
-  totalHarga: number; batasBayarPada: number;
+  id: string;
+  kode: string;
+  lapanganId: string;
+  tanggal: string;
+  jam: number[];
+  totalHarga: number;
+  batasBayarPada: number;
 };
 
-const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // tanpa 0/O/1/I/L agar mudah dibaca
-const newCode = () => "GH-" + Array.from({ length: 6 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-/** Validasi bentuk input; harga/total/status/pengguna dari klien diabaikan sepenuhnya. */
-export function parseInput(raw: unknown): { courtId: string; date: string; hours: number[] } {
+const newCode = () =>
+  "GH-" +
+  Array.from(
+    { length: 6 },
+    () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
+  ).join("");
+
+/** Validasi input dari klien. Harga dan identitas pengguna diabaikan. */
+export function parseInput(
+  raw: unknown,
+): { courtId: string; date: string; hours: number[] } {
   const bad = () => new BookingError("INVALID_INPUT");
-  if (typeof raw !== "object" || raw === null) throw bad();
-  const o = raw as Record<string, unknown>;
-  const courtId = o.lapangan, date = o.tanggal, jam = o.jam;
-  if (typeof courtId !== "string" || courtId.length === 0 || courtId.length > 64) throw bad();
-  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) || addDays(date, 0) !== date) throw bad();
-  if (!Array.isArray(jam) || jam.length < 1 || jam.length > 18) throw bad();
-  if (!jam.every((h) => Number.isInteger(h) && h >= 6 && h <= 23)) throw bad();
+
+  if (typeof raw !== "object" || raw === null) {
+    throw bad();
+  }
+
+  const input = raw as Record<string, unknown>;
+  const courtId = input.lapangan;
+  const date = input.tanggal;
+  const jam = input.jam;
+
+  if (
+    typeof courtId !== "string" ||
+    courtId.length === 0 ||
+    courtId.length > 64
+  ) {
+    throw bad();
+  }
+
+  if (
+    typeof date !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    addDays(date, 0) !== date
+  ) {
+    throw bad();
+  }
+
+  if (!Array.isArray(jam) || jam.length < 1 || jam.length > 18) {
+    throw bad();
+  }
+
+  if (
+    !jam.every(
+      (hour) =>
+        Number.isInteger(hour) &&
+        hour >= 6 &&
+        hour <= 23,
+    )
+  ) {
+    throw bad();
+  }
+
   const hours = [...(jam as number[])].sort((a, b) => a - b);
-  if (new Set(hours).size !== hours.length) throw bad();
+
+  if (new Set(hours).size !== hours.length) {
+    throw bad();
+  }
+
   return { courtId, date, hours };
 }
 
-const isUniqueViolation = (e: unknown) => e instanceof Error && /UNIQUE constraint failed/i.test(e.message);
+function isSlotUniqueViolation(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const dbError = error as {
+    code?: string;
+    constraint?: string;
+  };
+
+  return (
+    dbError.code === "23505" &&
+    (
+      dbError.constraint === "slot_pesanan_aktif_unik" ||
+      dbError.constraint === "slot_pesanan_jam_unik"
+    )
+  );
+}
 
 /**
- * Buat pesanan secara atomik (PRD FR-ORD-03/04, BR-01…BR-07).
- * `userId` HARUS berasal dari sesi server, bukan dari body request.
+ * Membuat pesanan secara atomik menggunakan PostgreSQL.
+ * userId wajib berasal dari sesi server.
  */
-export function createBooking(raw: CreateOrderInput, userId: number | null, nowMs: number = Date.now(), db: Db = getDb()): CreatedOrder {
-  if (userId === null) throw new BookingError("UNAUTHENTICATED");
+export async function createBooking(
+  raw: CreateOrderInput,
+  userId: string | null,
+  nowMs: number = Date.now(),
+): Promise<CreatedOrder> {
+  if (userId === null) {
+    throw new BookingError("UNAUTHENTICATED");
+  }
+
   const { courtId, date, hours } = parseInput(raw);
 
+  const client = await pool.connect();
+  let transactionStarted = false;
+
   try {
-    return inTransaction(db, () => {
-      // 1. akun: ada, aktif, email terverifikasi (BR-02)
-      const user = db.prepare("SELECT id, email_terverifikasi_pada, dinonaktifkan_pada FROM pengguna WHERE id = ?").get(userId);
-      if (!user) throw new BookingError("UNAUTHENTICATED");
-      if (user.dinonaktifkan_pada !== null) throw new BookingError("ACCOUNT_DISABLED");
-      if (user.email_terverifikasi_pada === null) throw new BookingError("EMAIL_NOT_VERIFIED");
+    await client.query("BEGIN");
+    transactionStarted = true;
 
-      // 2. lepaskan pesanan kedaluwarsa agar slotnya tidak menghalangi (BR-09)
-      expireOverdue(nowMs, db);
+    // 1. Periksa akun pengguna.
+    const userResult = await client.query(
+      `SELECT
+         id,
+         email_terverifikasi_pada,
+         dinonaktifkan_pada
+       FROM pengguna
+       WHERE id = $1
+       FOR UPDATE`,
+      [userId],
+    );
 
-      // 3. lapangan + keberurutan jam (BR-03)
-      const court = loadCourtDetail(courtId, db);
-      if (!court) throw new BookingError("COURT_NOT_FOUND");
-      if (!court.active) throw new BookingError("COURT_INACTIVE");
-      if (!isContiguous(hours)) throw new BookingError("NOT_CONTIGUOUS");
+    const user = userResult.rows[0];
 
-      // 4. periksa ulang ketersediaan dari basis data (urutan PRD Bagian 6)
-      const slots = computeSlots(court, date, nowMs, loadDayAvailability(courtId, date, nowMs, db));
-      const picked = hours.map((h) => slots.find((s) => s.hour === h)!);
-      if (picked.some((s) => s.past)) throw new BookingError("SLOT_PAST");
-      if (picked.some((s) => s.status === "tidak-tersedia")) throw new BookingError("SLOT_UNAVAILABLE");
-      if (picked.some((s) => s.status !== "tersedia")) throw new BookingError("SLOT_TAKEN");
+    if (!user) {
+      throw new BookingError("UNAUTHENTICATED");
+    }
 
-      // 5. harga dihitung ulang dari tarif basis data, per jam (BR-06, AC-05)
-      const { total } = buildBreakdown(slots, hours);
+    if (user.dinonaktifkan_pada !== null) {
+      throw new BookingError("ACCOUNT_DISABLED");
+    }
 
-      // 6. batas bayar (BR-07, PRD 5.3)
-      const batasBayar = paymentDeadlineMs(nowMs, date, hours[0], getSetting("batas_bayar_jam", 24, db));
+    if (user.email_terverifikasi_pada === null) {
+      throw new BookingError("EMAIL_NOT_VERIFIED");
+    }
 
-      // 7. kode unik yang mudah dibaca
-      let kode = newCode();
-      while (db.prepare("SELECT 1 AS x FROM pesanan WHERE kode_pesanan = ?").get(kode)) kode = newCode();
+    // 2. Lepaskan pesanan yang sudah melewati batas pembayaran.
+    await expireOverdue(nowMs, client);
 
-      // 8. simpan pesanan + slot (harga terkunci) + riwayat — satu transaksi
-      const r = db.prepare(
-        `INSERT INTO pesanan (kode_pesanan, pengguna_id, lapangan_id, tanggal_main, jam_mulai, jam_selesai,
-           jumlah_jam, total_harga, status, batas_bayar_pada, dibuat_pada)
-         VALUES (?,?,?,?,?,?,?,?, 'menunggu_pembayaran', ?, ?)`,
-      ).run(kode, userId, courtId, date, hours[0], hours[hours.length - 1] + 1, hours.length, total, batasBayar, nowMs);
-      const id = Number(r.lastInsertRowid);
-      const insSlot = db.prepare("INSERT INTO slot_pesanan (pesanan_id, lapangan_id, tanggal, jam, harga_per_jam, aktif) VALUES (?,?,?,?,?,1)");
-      for (const s of picked) insSlot.run(id, courtId, date, s.hour, s.price as number); // unique index menolak bentrokan
-      db.prepare("INSERT INTO riwayat_status (pesanan_id, status_lama, status_baru, diubah_oleh, waktu, catatan) VALUES (?, NULL, 'menunggu_pembayaran', ?, ?, 'Pesanan dibuat')").run(id, userId, nowMs);
+    // 3. Periksa lapangan dan jam yang dipilih.
+    const court = await loadCourtDetail(courtId, client);
 
-      return { id, kode, lapanganId: courtId, tanggal: date, jam: hours, totalHarga: total, batasBayarPada: batasBayar };
-    });
-  } catch (e) {
-    if (e instanceof BookingError) throw e;
-    if (isUniqueViolation(e)) throw new BookingError("SLOT_TAKEN"); // balapan: transaksi lain lebih dulu
-    console.error("[createBooking]", e);
+    if (!court) {
+      throw new BookingError("COURT_NOT_FOUND");
+    }
+
+    if (!court.active) {
+      throw new BookingError("COURT_INACTIVE");
+    }
+
+    if (!isContiguous(hours)) {
+      throw new BookingError("NOT_CONTIGUOUS");
+    }
+
+    // Konversi slug frontend menjadi ID BIGINT PostgreSQL.
+    const courtDbId = await getCourtDatabaseId(
+      courtId,
+      client,
+    );
+
+    if (!courtDbId) {
+      throw new BookingError("COURT_NOT_FOUND");
+    }
+
+    // 4. Periksa kembali ketersediaan dari database.
+    const availability = await loadDayAvailability(
+      courtId,
+      date,
+      nowMs,
+      client,
+    );
+
+    const slots = computeSlots(
+      court,
+      date,
+      nowMs,
+      availability,
+    );
+
+    const picked = hours.map((hour) =>
+      slots.find((slot) => slot.hour === hour),
+    );
+
+    if (picked.some((slot) => slot === undefined)) {
+      throw new BookingError("SLOT_UNAVAILABLE");
+    }
+
+    const selected = picked.filter(
+      (slot): slot is NonNullable<typeof slot> =>
+        slot !== undefined,
+    );
+
+    if (selected.some((slot) => slot.past)) {
+      throw new BookingError("SLOT_PAST");
+    }
+
+    if (
+      selected.some(
+        (slot) => slot.status === "tidak-tersedia",
+      )
+    ) {
+      throw new BookingError("SLOT_UNAVAILABLE");
+    }
+
+    if (
+      selected.some((slot) => slot.status !== "tersedia")
+    ) {
+      throw new BookingError("SLOT_TAKEN");
+    }
+
+    // 5. Hitung harga dari tarif database.
+    const { total } = buildBreakdown(slots, hours);
+
+    // 6. Hitung batas pembayaran.
+    const batasBayar = paymentDeadlineMs(
+      nowMs,
+      date,
+      hours[0],
+      await getSetting("batas_bayar_jam", 24, client),
+    );
+
+    // 7. Buat kode pesanan yang unik.
+    let kode = newCode();
+
+    while (true) {
+      const duplicate = await client.query(
+        `SELECT 1
+         FROM pesanan
+         WHERE kode_pesanan = $1
+         LIMIT 1`,
+        [kode],
+      );
+
+      if (duplicate.rowCount === 0) break;
+
+      kode = newCode();
+    }
+
+    // 8. Simpan pesanan.
+    const orderResult = await client.query(
+      `INSERT INTO pesanan (
+         kode_pesanan,
+         pengguna_id,
+         lapangan_id,
+         tanggal_main,
+         jam_mulai,
+         jam_selesai,
+         jumlah_jam,
+         total_harga,
+         status,
+         batas_bayar_pada,
+         dibuat_pada
+       )
+       VALUES (
+         $1,
+         $2,
+         $3,
+         $4,
+         $5,
+         $6,
+         $7,
+         $8,
+         'menunggu_pembayaran',
+         $9,
+         $10
+       )
+       RETURNING id::text AS id`,
+      [
+        kode,
+        userId,
+        courtDbId,
+        date,
+        hours[0],
+        hours[hours.length - 1] + 1,
+        hours.length,
+        total,
+        new Date(batasBayar),
+        new Date(nowMs),
+      ],
+    );
+
+    const orderId = String(orderResult.rows[0].id);
+
+    // 9. Simpan slot dan harga terkunci.
+    for (const slot of selected) {
+      await client.query(
+        `INSERT INTO slot_pesanan (
+           pesanan_id,
+           lapangan_id,
+           tanggal,
+           jam,
+           harga_per_jam,
+           aktif
+         )
+         VALUES ($1, $2, $3, $4, $5, TRUE)`,
+        [
+          orderId,
+          courtDbId,
+          date,
+          slot.hour,
+          slot.price,
+        ],
+      );
+    }
+
+    // 10. Simpan riwayat status awal.
+    await client.query(
+      `INSERT INTO riwayat_status (
+         pesanan_id,
+         status_lama,
+         status_baru,
+         diubah_oleh,
+         waktu,
+         catatan
+       )
+       VALUES (
+         $1,
+         NULL,
+         'menunggu_pembayaran',
+         $2,
+         $3,
+         $4
+       )`,
+      [
+        orderId,
+        userId,
+        new Date(nowMs),
+        "Pesanan dibuat",
+      ],
+    );
+
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    return {
+      id: orderId,
+      kode,
+      lapanganId: courtId,
+      tanggal: date,
+      jam: hours,
+      totalHarga: total,
+      batasBayarPada: batasBayar,
+    };
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error(
+          "[createBooking:rollback]",
+          rollbackError,
+        );
+      }
+    }
+
+    if (error instanceof BookingError) {
+      throw error;
+    }
+
+    if (isSlotUniqueViolation(error)) {
+      throw new BookingError("SLOT_TAKEN");
+    }
+
+    console.error("[createBooking]", error);
     throw new BookingError("INTERNAL");
+  } finally {
+    client.release();
   }
 }

@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/server/require-admin-page";
 import type { Metadata } from "next";
 import HoursScreen from "@/components/admin/hours/HoursScreen";
 import { buildHoursData } from "@/lib/mock-hours";
@@ -13,6 +14,7 @@ type Props = { searchParams: { simulasi?: string } };
  * FRONTEND SAJA: data contoh, tanpa autentikasi/otorisasi. `?simulasi=gagal` membuat penyimpanan gagal sekali
  * per lapangan (untuk mencoba tampilan galat).
  */
-export default function AdminHoursPage({ searchParams }: Props) {
+export default async function AdminHoursPage({ searchParams }: Props) {
+  await requireAdminPage();
   return <HoursScreen data={buildHoursData(Date.now())} failOnce={searchParams.simulasi === "gagal"} />;
 }

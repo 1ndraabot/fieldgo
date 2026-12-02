@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/server/require-admin-page";
 import type { Metadata } from "next";
 import OrdersScreen from "@/components/admin/orders/OrdersScreen";
 import { buildOrdersData } from "@/lib/mock-orders";
@@ -13,7 +14,8 @@ type Props = { searchParams: { simulasi?: string } };
  * FRONTEND SAJA: data contoh, tanpa autentikasi/otorisasi.
  * `?simulasi=gagal` → muat pertama gagal (lalu "Coba lagi" berhasil); `?simulasi=kosong` → belum ada pesanan.
  */
-export default function AdminOrdersPage({ searchParams }: Props) {
+export default async function AdminOrdersPage({ searchParams }: Props) {
+  await requireAdminPage();
   const s = searchParams.simulasi;
   return <OrdersScreen data={buildOrdersData(Date.now())} simulasi={s === "gagal" || s === "kosong" ? s : null} />;
 }

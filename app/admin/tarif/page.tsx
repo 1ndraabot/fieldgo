@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/server/require-admin-page";
 import type { Metadata } from "next";
 import TariffsScreen from "@/components/admin/tariffs/TariffsScreen";
 import { buildTariffsData } from "@/lib/mock-tariffs";
@@ -13,6 +14,7 @@ type Props = { searchParams: { simulasi?: string } };
  * FRONTEND SAJA: data contoh, tanpa autentikasi/otorisasi. `?simulasi=gagal` membuat penyimpanan gagal sekali
  * per lapangan (untuk mencoba tampilan galat).
  */
-export default function AdminTariffsPage({ searchParams }: Props) {
+export default async function AdminTariffsPage({ searchParams }: Props) {
+  await requireAdminPage();
   return <TariffsScreen data={buildTariffsData(Date.now())} failOnce={searchParams.simulasi === "gagal"} />;
 }

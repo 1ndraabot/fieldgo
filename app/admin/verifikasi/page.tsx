@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/server/require-admin-page";
 import type { Metadata } from "next";
 import VerificationScreen from "@/components/admin/verification/VerificationScreen";
 import { buildVerificationData } from "@/lib/mock-verification";
@@ -13,7 +14,8 @@ type Props = { searchParams: { simulasi?: string } };
  * FRONTEND SAJA: data contoh, tanpa autentikasi/otorisasi. `?simulasi=gagal` membuat tiap keputusan gagal sekali
  * (untuk mencoba tampilan galat).
  */
-export default function AdminVerificationPage({ searchParams }: Props) {
+export default async function AdminVerificationPage({ searchParams }: Props) {
+  await requireAdminPage();
   const nowMs = Date.now();
   return <VerificationScreen data={buildVerificationData(nowMs)} nowMs={nowMs} failOnce={searchParams.simulasi === "gagal"} />;
 }

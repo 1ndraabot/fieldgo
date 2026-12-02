@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/server/require-admin-page";
 import type { Metadata } from "next";
 import SettingsScreen from "@/components/admin/settings/SettingsScreen";
 import { buildSettings } from "@/lib/mock-settings";
@@ -11,6 +12,7 @@ type Props = { searchParams: { simulasi?: string } };
  * FRONTEND SAJA: data contoh, tanpa autentikasi/otorisasi. `?simulasi=gagal` membuat penyimpanan pertama gagal
  * (untuk mencoba tampilan galat), lalu berhasil saat dicoba lagi.
  */
-export default function AdminSettingsPage({ searchParams }: Props) {
+export default async function AdminSettingsPage({ searchParams }: Props) {
+  await requireAdminPage();
   return <SettingsScreen initial={buildSettings()} failOnce={searchParams.simulasi === "gagal"} />;
 }

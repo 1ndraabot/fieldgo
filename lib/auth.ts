@@ -1,13 +1,20 @@
 import { getSessionUser, type SessionUser } from "./server/session";
 
-/** Status autentikasi untuk halaman (hanya server). Bersumber dari sesi bertanda tangan. */
 export type AuthStatus = "guest" | "unverified" | "verified";
 
-export function getAuthUser(): SessionUser | null {
-  try { return getSessionUser(); } catch { return null; } // basis data tak tersedia → perlakukan sebagai tamu
+export async function getAuthUser(): Promise<SessionUser | null> {
+  try {
+    return await getSessionUser();
+  } catch (error) {
+    console.error("[getAuthUser]", error);
+    return null;
+  }
 }
 
-export function getAuthStatus(): AuthStatus {
-  const u = getAuthUser();
-  return !u ? "guest" : u.verified ? "verified" : "unverified";
+export async function getAuthStatus(): Promise<AuthStatus> {
+  const user = await getAuthUser();
+
+  if (!user) return "guest";
+
+  return user.verified ? "verified" : "unverified";
 }
